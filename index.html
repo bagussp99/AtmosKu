@@ -1,0 +1,2118 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b121c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AtmosKu" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon.png" />
+  <title>AtmosKu — Dashboard Suhu &amp; Kelembapan 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            obsidian: '#0b121c',
+            slatepanel: '#121d2b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-base: #0b121c;
+      --bg-grad-a: rgba(56, 189, 248, 0.12);
+      --bg-grad-b: rgba(251, 146, 60, 0.08);
+      --card-bg: rgba(18, 29, 43, 0.68);
+      --card-border: rgba(255, 255, 255, 0.09);
+      --card-hover: rgba(24, 38, 56, 0.82);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --pill-bg: rgba(15, 23, 35, 0.72);
+      --canvas-glow: radial-gradient(circle at 50% 55%, rgba(56, 189, 248, 0.14), rgba(11, 18, 28, 0) 68%);
+    }
+
+    html.light {
+      --bg-base: #eef3f8;
+      --bg-grad-a: rgba(14, 165, 233, 0.14);
+      --bg-grad-b: rgba(249, 115, 22, 0.10);
+      --card-bg: rgba(255, 255, 255, 0.76);
+      --card-border: rgba(15, 23, 42, 0.09);
+      --card-hover: rgba(255, 255, 255, 0.92);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --pill-bg: rgba(226, 232, 240, 0.65);
+      --canvas-glow: radial-gradient(circle at 50% 55%, rgba(56, 189, 248, 0.18), rgba(238, 243, 248, 0) 68%);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(ellipse 65% 55% at 18% 12%, var(--bg-grad-a), transparent 65%),
+        radial-gradient(ellipse 55% 50% at 85% 88%, var(--bg-grad-b), transparent 65%);
+      background-attachment: fixed;
+      color: var(--text-primary);
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(56, 189, 248, 0.22);
+    }
+
+    .canvas-stage {
+      background: var(--canvas-glow);
+    }
+
+    /* Custom Range Slider */
+    input[type="range"].control-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.28);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].control-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2.5px solid #38bdf8;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.45);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].control-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].control-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2.5px solid #38bdf8;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.45);
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      border-color: #fb923c;
+      box-shadow: 0 2px 8px rgba(251, 146, 60, 0.45);
+    }
+    input[type="range"].amber-slider::-moz-range-thumb {
+      border-color: #fb923c;
+      box-shadow: 0 2px 8px rgba(251, 146, 60, 0.45);
+    }
+
+    /* Switch Toggle */
+    .switch-btn {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(100, 116, 139, 0.42);
+      transition: background-color 0.25s ease;
+      flex-shrink: 0;
+    }
+    .switch-btn[aria-checked="true"] {
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+    }
+    .switch-knob {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .switch-btn[aria-checked="true"] .switch-knob {
+      transform: translateX(20px);
+    }
+
+    /* Pulse indicator */
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .live-dot {
+      animation: livePulse 2s ease-in-out infinite;
+    }
+
+    /* Toast */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastIn 0.25s ease forwards;
+    }
+
+    #three-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      cursor: grab;
+      touch-action: none;
+    }
+    #three-container canvas:active {
+      cursor: grabbing;
+    }
+
+    @supports (-webkit-touch-callout: none) {
+      input[type="text"],
+      input[type="password"],
+      input[type="url"] {
+        font-size: 16px !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <!-- Login Overlay (Password Hash Auth via Apps Script) -->
+  <div id="login-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xl" style="background: rgba(8, 13, 22, 0.88);">
+    <div class="glass-card rounded-3xl w-full max-w-md p-6 sm:p-8 flex flex-col gap-5 shadow-2xl">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl p-1.5 border flex items-center justify-center shadow-lg flex-shrink-0" style="background: #0d1522; border-color: rgba(255,255,255,0.14);">
+          <svg viewBox="0 0 64 64" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="atmosGrad" x1="6" y1="36" x2="58" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="52%" stop-color="#34d399"/>
+                <stop offset="100%" stop-color="#fb923c"/>
+              </linearGradient>
+            </defs>
+            <path d="M14 25V20.5C14 18.8 14.9 17.2 16.4 16.3L29.6 8.7C31.1 7.8 32.9 7.8 34.4 8.7L47.6 16.3C49.1 17.2 50 18.8 50 20.5V26" stroke="url(#atmosGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M14 35.5V43.5C14 45.2 14.9 46.8 16.4 47.7L29.6 55.3C31.1 56.2 32.9 56.2 34.4 55.3L47.6 47.7C49.1 46.8 50 45.2 50 43.5V36" stroke="url(#atmosGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M32 54.5V41" stroke="url(#atmosGrad)" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M47.8 19L35.5 26.2" stroke="url(#atmosGrad)" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M16.2 19L27.2 25.4" stroke="url(#atmosGrad)" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M7 31C14 23 23 26.5 31.5 31.5C40 36.5 49 36.5 57 26.5" stroke="url(#atmosGrad)" stroke-width="3.8" stroke-linecap="round"/>
+            <path d="M14 35C20 30.2 27 32.8 33.5 36.2C39 39 44.5 39.2 48.5 36.5" stroke="url(#atmosGrad)" stroke-width="3.1" stroke-linecap="round" opacity="0.9"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">Atmos<span class="text-sky-400">Ku</span></h1>
+          <p class="text-xs" style="color: var(--text-secondary);">Masukkan password untuk membuka dashboard 3D</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="flex flex-col gap-3.5">
+        <div class="flex flex-col gap-1.5">
+          <label for="login-password" class="text-xs font-medium" style="color: var(--text-secondary);">Password Dashboard</label>
+          <div class="relative">
+            <input type="password" id="login-password" autocomplete="current-password" placeholder="Masukkan password..." required
+              class="w-full px-4 py-3 pr-11 rounded-xl border text-sm outline-none focus:border-sky-400 transition-colors"
+              style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);" />
+            <button type="button" id="toggle-pw-vis" aria-label="Tampilkan password" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 opacity-70 hover:opacity-100">
+              <i data-lucide="eye" id="pw-vis-icon" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <p id="login-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2"></p>
+
+        <button type="submit" id="login-submit" class="w-full py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 transition-all shadow-lg shadow-sky-500/20">
+          Masuk ke Dashboard
+        </button>
+      </form>
+
+      <div class="flex items-center justify-between gap-2 pt-2 border-t text-xs" style="border-color: var(--card-border); color: var(--text-secondary);">
+        <button type="button" id="open-settings-from-login" class="flex items-center gap-1.5 hover:text-sky-400 transition-colors">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i> Atur URL API
+        </button>
+        <button type="button" id="enter-demo-btn" class="flex items-center gap-1.5 hover:text-emerald-400 transition-colors">
+          <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Masuk Mode Demo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Device Mapping Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 backdrop-blur-md" style="background: rgba(8, 13, 22, 0.72);">
+    <div class="glass-card rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="database" class="w-5 h-5 text-sky-400"></i>
+          <h2 class="text-base font-bold">Pengaturan Backend &amp; Perangkat</h2>
+        </div>
+        <button type="button" id="close-settings" aria-label="Tutup pengaturan" class="w-8 h-8 rounded-lg border flex items-center justify-center" style="border-color: var(--card-border); background: var(--pill-bg);">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="api-url-input" class="text-xs font-medium" style="color: var(--text-secondary);">URL Web App Google Apps Script (berakhiran <code>/exec</code>)</label>
+        <input type="url" id="api-url-input" placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none focus:border-sky-400"
+          style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);" />
+        <p class="text-[11px]" style="color: var(--text-muted);">Kosongkan untuk memakai Mode Demo lokal. URL disimpan di browser Anda.</p>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Pemetaan 1 Ruangan = 1 Device</span>
+        <div id="device-map-list" class="flex flex-col gap-1.5 text-xs"></div>
+      </div>
+
+      <!-- Add / Generate Token for New Device -->
+      <div class="flex flex-col gap-2.5 pt-3 border-t" style="border-color: var(--card-border);">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Tambah / Generate Token Perangkat</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400">SHA-256</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input type="text" id="new-dev-id" placeholder="Device ID (ESP-04)"
+            class="px-3 py-2 rounded-xl border text-xs outline-none focus:border-sky-400"
+            style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);" />
+          <input type="text" id="new-room-key" placeholder="Key (mis. dapur)"
+            class="px-3 py-2 rounded-xl border text-xs outline-none focus:border-sky-400"
+            style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);" />
+          <input type="text" id="new-room-name" placeholder="Nama Ruangan"
+            class="px-3 py-2 rounded-xl border text-xs outline-none focus:border-sky-400"
+            style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);" />
+        </div>
+        <button type="button" id="gen-token-btn" class="w-full py-2.5 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 transition-all flex items-center justify-center gap-1.5">
+          <i data-lucide="key-round" class="w-3.5 h-3.5"></i> Generate Token Perangkat
+        </button>
+
+        <div id="gen-token-result" class="hidden flex-col gap-1.5 p-3 rounded-xl border" style="background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.35);">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium text-emerald-400">Token siap disalin ke NodeMCU (hanya tampil sekali):</span>
+            <button type="button" id="copy-token-btn" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-medium flex items-center gap-1">
+              <i data-lucide="copy" class="w-3 h-3"></i> Salin
+            </button>
+          </div>
+          <code id="gen-token-value" class="block break-all text-xs font-mono px-2.5 py-1.5 rounded-lg select-all" style="background: rgba(0,0,0,0.28); color: #e2e8f0;"></code>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-3 border-t" style="border-color: var(--card-border);">
+        <button type="button" id="logout-btn" class="px-3.5 py-2 rounded-xl border text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition-colors" style="border-color: rgba(244,63,94,0.3);">
+          Keluar / Kunci
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="refresh-api-btn" class="px-3.5 py-2 rounded-xl border text-xs font-medium hover:border-sky-400/50 transition-colors" style="border-color: var(--card-border); background: var(--pill-bg);">
+            Sinkron Sekarang
+          </button>
+          <button type="button" id="save-api-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-sky-500 hover:bg-sky-400 transition-colors">
+            Simpan URL
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
+
+    <!-- Header -->
+    <header class="glass-card rounded-2xl px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl p-1 border flex items-center justify-center shadow-lg flex-shrink-0" style="background: #0d1522; border-color: rgba(255,255,255,0.14);">
+          <svg viewBox="0 0 64 64" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="atmosGrad" x1="6" y1="36" x2="58" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="52%" stop-color="#34d399"/>
+                <stop offset="100%" stop-color="#fb923c"/>
+              </linearGradient>
+            </defs>
+            <path d="M14 25V20.5C14 18.8 14.9 17.2 16.4 16.3L29.6 8.7C31.1 7.8 32.9 7.8 34.4 8.7L47.6 16.3C49.1 17.2 50 18.8 50 20.5V26" stroke="url(#atmosGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M14 35.5V43.5C14 45.2 14.9 46.8 16.4 47.7L29.6 55.3C31.1 56.2 32.9 56.2 34.4 55.3L47.6 47.7C49.1 46.8 50 45.2 50 43.5V36" stroke="url(#atmosGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M32 54.5V41" stroke="url(#atmosGrad)" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M47.8 19L35.5 26.2" stroke="url(#atmosGrad)" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M16.2 19L27.2 25.4" stroke="url(#atmosGrad)" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M7 31C14 23 23 26.5 31.5 31.5C40 36.5 49 36.5 57 26.5" stroke="url(#atmosGrad)" stroke-width="3.8" stroke-linecap="round"/>
+            <path d="M14 35C20 30.2 27 32.8 33.5 36.2C39 39 44.5 39.2 48.5 36.5" stroke="url(#atmosGrad)" stroke-width="3.1" stroke-linecap="round" opacity="0.9"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">Atmos<span class="text-sky-400">Ku</span></h1>
+          <div class="flex items-center gap-2 text-xs" style="color: var(--text-secondary);">
+            <span id="live-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+            <span id="live-label">Simulasi Langsung</span>
+            <span>•</span>
+            <span id="clock-label">--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Room Selector Pills -->
+      <nav aria-label="Pilih Ruangan" class="flex items-center gap-1 p-1 rounded-xl border order-3 sm:order-2 w-full sm:w-auto overflow-x-auto" style="background: var(--pill-bg); border-color: var(--card-border);">
+        <button type="button" data-room="living" class="room-tab flex-1 sm:flex-initial whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all">Ruang Tamu</button>
+        <button type="button" data-room="bedroom" class="room-tab flex-1 sm:flex-initial whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all">Kamar Tidur</button>
+        <button type="button" data-room="office" class="room-tab flex-1 sm:flex-initial whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all">Ruang Kerja</button>
+      </nav>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2 order-2 sm:order-3">
+        <button type="button" id="sim-toggle" title="Jeda atau lanjutkan simulasi otomatis" class="min-h-[38px] px-3 rounded-xl border flex items-center gap-1.5 text-xs font-medium transition-colors" style="border-color: var(--card-border); background: var(--pill-bg);">
+          <i data-lucide="pause" id="sim-icon" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span class="hidden md:inline" id="sim-text">Jeda</span>
+        </button>
+        <button type="button" id="settings-toggle" aria-label="Pengaturan backend dan perangkat" title="Pengaturan Backend" class="w-9 h-9 rounded-xl border flex items-center justify-center transition-colors" style="border-color: var(--card-border); background: var(--pill-bg);">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+        <button type="button" id="theme-toggle" aria-label="Ganti tema gelap atau terang" title="Ganti tema" class="w-9 h-9 rounded-xl border flex items-center justify-center transition-colors" style="border-color: var(--card-border); background: var(--pill-bg);">
+          <i data-lucide="sun" id="theme-icon" class="w-4 h-4 text-amber-400"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dashboard Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+
+      <!-- Center 3D Visualization (shown first on mobile, center on desktop) -->
+      <section class="lg:col-span-6 lg:order-2 glass-card rounded-3xl overflow-hidden flex flex-col relative min-h-[360px] sm:min-h-[440px] lg:min-h-[540px]">
+        <div class="absolute top-4 left-4 right-4 z-10 flex items-start justify-between gap-2 pointer-events-none">
+          <div class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-2 backdrop-blur-md" style="background: var(--card-bg); border-color: var(--card-border);">
+            <span id="room-badge-dot" class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <span id="room-badge-name">Ruang Tamu</span>
+            <span style="color: var(--text-muted);">•</span>
+            <span id="room-badge-state" class="text-emerald-400">Optimal</span>
+            <span style="color: var(--text-muted);">•</span>
+            <span id="room-badge-device" class="font-mono text-[10px]" style="color: var(--text-secondary);">ESP-LIVING-01</span>
+          </div>
+          <div class="flex items-center gap-1.5 pointer-events-auto">
+            <button type="button" id="toggle-airflow" title="Tampilkan atau sembunyikan aliran udara 3D" class="px-2.5 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 backdrop-blur-md transition-colors" style="background: var(--card-bg); border-color: var(--card-border);">
+              <i data-lucide="waves" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span class="hidden sm:inline">Aliran</span>
+            </button>
+            <button type="button" id="reset-camera" title="Reset sudut kamera 3D" class="w-8 h-8 rounded-xl border flex items-center justify-center backdrop-blur-md transition-colors" style="background: var(--card-bg); border-color: var(--card-border);">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Three.js Container -->
+        <div id="three-container" class="canvas-stage relative flex-1 w-full min-h-[340px] sm:min-h-[420px]"></div>
+
+        <!-- Bottom Hint & Quick Visual Legend -->
+        <div class="px-4 py-3 border-t flex flex-wrap items-center justify-between gap-2 text-[11px]" style="border-color: var(--card-border); color: var(--text-secondary);">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-1 rounded-full bg-sky-400"></span>Udara sejuk</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-1 rounded-full bg-amber-400"></span>Udara hangat</span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-300/70"></span>Kabut lembap</span>
+          </div>
+          <span class="flex items-center gap-1"><i data-lucide="move-3d" class="w-3.5 h-3.5"></i> Geser untuk putar 3D</span>
+        </div>
+      </section>
+
+      <!-- Left Column: KPIs, Gauge & 24h Trend Chart -->
+      <section class="lg:col-span-3 lg:order-1 flex flex-col gap-4">
+        <!-- Temperature Card -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-amber-500/15 flex items-center justify-center">
+                <i data-lucide="thermometer" class="w-4 h-4 text-amber-400"></i>
+              </div>
+              <span class="text-xs font-medium uppercase tracking-wider" style="color: var(--text-secondary);">Suhu</span>
+            </div>
+            <span id="temp-trend-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400">Stabil</span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="temp-value" class="text-4xl font-bold tracking-tight tabular-nums">24.5</span>
+            <span class="text-xl font-medium" style="color: var(--text-secondary);">°C</span>
+          </div>
+          <p id="temp-desc" class="text-xs mt-1.5" style="color: var(--text-muted);">Ideal untuk aktivitas dalam ruang</p>
+        </div>
+
+        <!-- Humidity + Comfort Gauge Row -->
+        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+          <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
+            <div class="flex items-center gap-1.5 mb-2">
+              <i data-lucide="droplets" class="w-4 h-4 text-sky-400"></i>
+              <span class="text-[11px] font-medium uppercase tracking-wider" style="color: var(--text-secondary);">Lembap</span>
+            </div>
+            <div class="flex items-baseline gap-0.5">
+              <span id="hum-value" class="text-3xl font-bold tabular-nums">58</span>
+              <span class="text-base font-medium" style="color: var(--text-secondary);">%</span>
+            </div>
+            <span id="hum-badge" class="mt-2 inline-block self-start text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400">Ideal</span>
+          </div>
+
+          <div class="glass-card rounded-2xl p-3 flex flex-col items-center justify-center">
+            <div class="relative w-24 h-24">
+              <svg viewBox="0 0 100 100" class="w-full h-full -rotate-90">
+                <defs>
+                  <linearGradient id="comfortGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#38bdf8" />
+                    <stop offset="55%" stop-color="#34d399" />
+                    <stop offset="100%" stop-color="#fb923c" />
+                  </linearGradient>
+                </defs>
+                <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="9" />
+                <circle id="comfort-arc" cx="50" cy="50" r="40" fill="none" stroke="url(#comfortGrad)" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="45" style="transition: stroke-dashoffset 0.55s ease;" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span id="comfort-label" class="text-xs font-semibold">Nyaman</span>
+                <span id="comfort-score" class="text-[11px] tabular-nums" style="color: var(--text-muted);">92/100</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 24h Trend Chart -->
+        <div class="glass-card rounded-2xl p-4 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Tren 24 Jam</h2>
+            <div class="flex items-center gap-2.5 text-[10px]" style="color: var(--text-muted);">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>°C</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span>%</span>
+            </div>
+          </div>
+          <div class="relative h-44 sm:h-48 lg:flex-1 lg:min-h-[168px]">
+            <canvas id="trend-chart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Interactive Device Controls -->
+      <section class="lg:col-span-3 lg:order-3 flex flex-col gap-4">
+        <!-- AC Control Card -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-sky-500/15 flex items-center justify-center">
+                <i data-lucide="snowflake" class="w-4 h-4 text-sky-400"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-semibold">AC Ruangan</h2>
+                <p id="ac-sub" class="text-xs" style="color: var(--text-secondary);">Aktif • 24°C, Eco</p>
+              </div>
+            </div>
+            <button type="button" id="ac-toggle" role="switch" aria-checked="true" aria-label="Nyalakan atau matikan AC" class="switch-btn">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between text-xs" style="color: var(--text-secondary);">
+              <span>Target Suhu</span>
+              <span id="ac-target-label" class="font-semibold text-amber-400 tabular-nums">24°C</span>
+            </div>
+            <input type="range" id="ac-slider" min="16" max="30" step="1" value="24" class="control-slider amber-slider" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-ac-mode="Eco" class="ac-mode-btn py-1.5 rounded-lg text-xs font-medium border transition-colors">Eco</button>
+            <button type="button" data-ac-mode="Cool" class="ac-mode-btn py-1.5 rounded-lg text-xs font-medium border transition-colors">Cool</button>
+            <button type="button" data-ac-mode="Sleep" class="ac-mode-btn py-1.5 rounded-lg text-xs font-medium border transition-colors">Sleep</button>
+          </div>
+        </div>
+
+        <!-- Humidifier Control Card -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-cyan-500/15 flex items-center justify-center">
+                <i data-lucide="cloud-rain" class="w-4 h-4 text-cyan-400"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-semibold">Humidifier</h2>
+                <p id="hum-sub" class="text-xs" style="color: var(--text-secondary);">Aktif • Target 55%</p>
+              </div>
+            </div>
+            <button type="button" id="hum-toggle" role="switch" aria-checked="true" aria-label="Nyalakan atau matikan Humidifier" class="switch-btn">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between text-xs" style="color: var(--text-secondary);">
+              <span>Target Kelembapan</span>
+              <span id="hum-target-label" class="font-semibold text-sky-400 tabular-nums">55%</span>
+            </div>
+            <input type="range" id="hum-slider" min="35" max="75" step="1" value="55" class="control-slider" />
+          </div>
+        </div>
+
+        <!-- Air Purifier Card -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 flex items-center justify-center">
+                <i data-lucide="fan" class="w-4 h-4 text-emerald-400"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-semibold">Air Purifier</h2>
+                <p id="purifier-sub" class="text-xs" style="color: var(--text-secondary);">Aktif • Auto</p>
+              </div>
+            </div>
+            <button type="button" id="purifier-toggle" role="switch" aria-checked="true" aria-label="Nyalakan atau matikan Air Purifier" class="switch-btn">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-fan="Low" class="fan-btn py-1.5 rounded-lg text-xs font-medium border transition-colors">Low</button>
+            <button type="button" data-fan="Auto" class="fan-btn py-1.5 rounded-lg text-xs font-medium border transition-colors">Auto</button>
+            <button type="button" data-fan="High" class="fan-btn py-1.5 rounded-lg text-xs font-medium border transition-colors">High</button>
+          </div>
+        </div>
+
+        <!-- Quick Environment Presets -->
+        <div class="glass-card rounded-2xl p-4 flex flex-col gap-2.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Preset Cepat</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-preset="nyaman" class="preset-btn py-2 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors hover:border-sky-400/50" style="border-color: var(--card-border); background: var(--pill-bg);">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i> Nyaman
+            </button>
+            <button type="button" data-preset="hemat" class="preset-btn py-2 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors hover:border-amber-400/50" style="border-color: var(--card-border); background: var(--pill-bg);">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i> Hemat
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md toast-anim" style="background: var(--card-bg); border-color: var(--card-border);"></div>
+
+  <script>
+    // ---------- Initial Room State ----------
+    const initialRooms = {
+      living: {
+        name: 'Ruang Tamu',
+        device_id: 'ESP-LIVING-01',
+        last_seen: null,
+        temp: 24.5,
+        prevTemp: 24.5,
+        humidity: 58,
+        acOn: true,
+        acTarget: 24,
+        acMode: 'Eco',
+        humOn: true,
+        humTarget: 55,
+        purifierOn: true,
+        fanSpeed: 'Auto',
+        labels: ['0:00', '4:00', '8:00', '12:00', '16:00', '20:00', '24:00'],
+        tempHistory: [23.8, 23.2, 24.6, 26.1, 25.4, 24.8, 24.5],
+        humHistory: [62, 65, 60, 52, 55, 57, 58]
+      },
+      bedroom: {
+        name: 'Kamar Tidur',
+        device_id: 'ESP-BEDROOM-01',
+        last_seen: null,
+        temp: 22.8,
+        prevTemp: 22.8,
+        humidity: 52,
+        acOn: true,
+        acTarget: 22,
+        acMode: 'Sleep',
+        humOn: true,
+        humTarget: 50,
+        purifierOn: true,
+        fanSpeed: 'Low',
+        labels: ['0:00', '4:00', '8:00', '12:00', '16:00', '20:00', '24:00'],
+        tempHistory: [22.0, 21.8, 23.1, 24.4, 23.9, 23.2, 22.8],
+        humHistory: [55, 56, 53, 48, 50, 51, 52]
+      },
+      office: {
+        name: 'Ruang Kerja',
+        device_id: 'ESP-OFFICE-01',
+        last_seen: null,
+        temp: 26.4,
+        prevTemp: 26.4,
+        humidity: 66,
+        acOn: false,
+        acTarget: 23,
+        acMode: 'Cool',
+        humOn: false,
+        humTarget: 50,
+        purifierOn: true,
+        fanSpeed: 'High',
+        labels: ['0:00', '4:00', '8:00', '12:00', '16:00', '20:00', '24:00'],
+        tempHistory: [25.0, 24.5, 25.8, 27.4, 27.1, 26.8, 26.4],
+        humHistory: [60, 62, 64, 69, 68, 67, 66]
+      }
+    };
+
+    const state = {
+      activeRoom: 'living',
+      rooms: JSON.parse(JSON.stringify(initialRooms)),
+      simRunning: true,
+      showAirflow: true,
+      isLight: false,
+      apiUrl: '',
+      sessionToken: '',
+      demoMode: false
+    };
+
+    try {
+      const savedTheme = localStorage.getItem('atmosku-theme');
+      if (savedTheme === 'light') {
+        state.isLight = true;
+        document.documentElement.classList.add('light');
+        document.documentElement.classList.remove('dark');
+      }
+    } catch (_) {}
+
+    function getRoom() {
+      return state.rooms[state.activeRoom];
+    }
+
+    // ---------- Comfort Index Calculation ----------
+    function computeComfort(temp, humidity) {
+      const tDiff = Math.abs(temp - 24.0);
+      const hDiff = Math.abs(humidity - 52.0);
+      const raw = 100 - tDiff * 9.5 - hDiff * 1.1;
+      const score = Math.max(20, Math.min(99, Math.round(raw)));
+      let label = 'Nyaman';
+      let badgeText = 'Optimal';
+      let colorClass = 'text-emerald-400';
+
+      if (temp > 27.0) { label = 'Hangat'; badgeText = 'Perlu Sejuk'; colorClass = 'text-amber-400'; }
+      else if (temp < 21.0) { label = 'Sejuk'; badgeText = 'Agak Dingin'; colorClass = 'text-sky-400'; }
+      else if (humidity > 68) { label = 'Lembap'; badgeText = 'Terlalu Lembap'; colorClass = 'text-cyan-400'; }
+      else if (humidity < 38) { label = 'Kering'; badgeText = 'Udara Kering'; colorClass = 'text-amber-400'; }
+
+      return { score, label, badgeText, colorClass };
+    }
+
+    // ---------- Toast Helper ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    // ---------- Chart.js Setup ----------
+    let trendChart = null;
+    function initChart() {
+      const ctx = document.getElementById('trend-chart').getContext('2d');
+      const r = getRoom();
+
+      const tempGrad = ctx.createLinearGradient(0, 0, 0, 180);
+      tempGrad.addColorStop(0, 'rgba(251, 146, 60, 0.28)');
+      tempGrad.addColorStop(1, 'rgba(251, 146, 60, 0.0)');
+
+      const humGrad = ctx.createLinearGradient(0, 0, 0, 180);
+      humGrad.addColorStop(0, 'rgba(56, 189, 248, 0.26)');
+      humGrad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [...r.labels],
+          datasets: [
+            {
+              label: 'Suhu (°C)',
+              data: [...r.tempHistory],
+              borderColor: '#fb923c',
+              backgroundColor: tempGrad,
+              borderWidth: 2.5,
+              tension: 0.42,
+              fill: true,
+              pointRadius: 2.5,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#fb923c'
+            },
+            {
+              label: 'Kelembapan (%)',
+              data: [...r.humHistory],
+              borderColor: '#38bdf8',
+              backgroundColor: humGrad,
+              borderWidth: 2.5,
+              tension: 0.42,
+              fill: true,
+              pointRadius: 2.5,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#38bdf8'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 35, 0.9)',
+              borderColor: 'rgba(255,255,255,0.12)',
+              borderWidth: 1,
+              padding: 10,
+              titleColor: '#f1f5f9',
+              bodyColor: '#cbd5e1'
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: state.isLight ? '#475569' : '#64748b', font: { size: 10 } }
+            },
+            y: {
+              min: 10,
+              max: 80,
+              grid: { color: state.isLight ? 'rgba(15,23,42,0.06)' : 'rgba(148,163,184,0.1)' },
+              ticks: { color: state.isLight ? '#475569' : '#64748b', font: { size: 10 }, maxTicksLimit: 5 }
+            }
+          }
+        }
+      });
+    }
+
+    function updateChart() {
+      if (!trendChart) return;
+      const r = getRoom();
+      trendChart.data.labels = [...r.labels];
+      trendChart.data.datasets[0].data = [...r.tempHistory];
+      trendChart.data.datasets[1].data = [...r.humHistory];
+      const tickColor = state.isLight ? '#475569' : '#64748b';
+      const gridColor = state.isLight ? 'rgba(15,23,42,0.06)' : 'rgba(148,163,184,0.1)';
+      trendChart.options.scales.x.ticks.color = tickColor;
+      trendChart.options.scales.y.ticks.color = tickColor;
+      trendChart.options.scales.y.grid.color = gridColor;
+      trendChart.update('none');
+    }
+
+    // ---------- UI Rendering ----------
+    function renderUI() {
+      const r = getRoom();
+      const comfort = computeComfort(r.temp, r.humidity);
+
+      // Room Tabs
+      document.querySelectorAll('.room-tab').forEach(btn => {
+        const active = btn.dataset.room === state.activeRoom;
+        if (active) {
+          btn.style.background = 'linear-gradient(135deg, rgba(14,165,233,0.9), rgba(56,189,248,0.85))';
+          btn.style.color = '#ffffff';
+          btn.style.boxShadow = '0 2px 10px rgba(56,189,248,0.3)';
+        } else {
+          btn.style.background = 'transparent';
+          btn.style.color = 'var(--text-secondary)';
+          btn.style.boxShadow = 'none';
+        }
+      });
+
+      // Badge inside 3D stage
+      document.getElementById('room-badge-name').textContent = r.name;
+      const devBadge = document.getElementById('room-badge-device');
+      if (devBadge) devBadge.textContent = r.device_id || state.activeRoom.toUpperCase();
+      const stateEl = document.getElementById('room-badge-state');
+      stateEl.textContent = comfort.badgeText;
+      stateEl.className = comfort.colorClass;
+      const dot = document.getElementById('room-badge-dot');
+      dot.className = 'w-2 h-2 rounded-full ' + (r.temp > 26.5 ? 'bg-amber-400' : 'bg-sky-400');
+
+      // Temperature KPI
+      document.getElementById('temp-value').textContent = r.temp.toFixed(1);
+      const diff = r.temp - r.prevTemp;
+      const trendEl = document.getElementById('temp-trend-badge');
+      if (diff > 0.04) {
+        trendEl.textContent = 'Naik';
+        trendEl.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400';
+      } else if (diff < -0.04) {
+        trendEl.textContent = 'Turun';
+        trendEl.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400';
+      } else {
+        trendEl.textContent = 'Stabil';
+        trendEl.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400';
+      }
+      document.getElementById('temp-desc').textContent =
+        r.temp > 26.5 ? 'Ruangan terasa hangat, AC disarankan' :
+        r.temp < 21.5 ? 'Suhu cukup sejuk dan tenang' :
+        'Ideal untuk aktivitas dalam ruang';
+
+      // Humidity KPI
+      document.getElementById('hum-value').textContent = Math.round(r.humidity);
+      const humBadge = document.getElementById('hum-badge');
+      if (r.humidity > 65) {
+        humBadge.textContent = 'Lembap';
+        humBadge.className = 'mt-2 inline-block self-start text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400';
+      } else if (r.humidity < 40) {
+        humBadge.textContent = 'Kering';
+        humBadge.className = 'mt-2 inline-block self-start text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400';
+      } else {
+        humBadge.textContent = 'Ideal';
+        humBadge.className = 'mt-2 inline-block self-start text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400';
+      }
+
+      // Comfort Gauge
+      const circumference = 251.2;
+      const offset = circumference - (comfort.score / 100) * circumference;
+      document.getElementById('comfort-arc').setAttribute('stroke-dashoffset', offset.toFixed(1));
+      document.getElementById('comfort-label').textContent = comfort.label;
+      document.getElementById('comfort-score').textContent = `${comfort.score}/100`;
+
+      // AC Controls
+      document.getElementById('ac-toggle').setAttribute('aria-checked', String(r.acOn));
+      document.getElementById('ac-slider').value = r.acTarget;
+      document.getElementById('ac-slider').disabled = !r.acOn;
+      document.getElementById('ac-slider').style.opacity = r.acOn ? '1' : '0.45';
+      document.getElementById('ac-target-label').textContent = `${r.acTarget}°C`;
+      document.getElementById('ac-sub').textContent = r.acOn ? `Aktif • ${r.acTarget}°C, ${r.acMode}` : 'Nonaktif';
+
+      document.querySelectorAll('.ac-mode-btn').forEach(btn => {
+        const selected = btn.dataset.acMode === r.acMode && r.acOn;
+        btn.style.background = selected ? 'rgba(56, 189, 248, 0.18)' : 'var(--pill-bg)';
+        btn.style.borderColor = selected ? 'rgba(56, 189, 248, 0.55)' : 'var(--card-border)';
+        btn.style.color = selected ? '#38bdf8' : 'var(--text-secondary)';
+        btn.disabled = !r.acOn;
+        btn.style.opacity = r.acOn ? '1' : '0.45';
+      });
+
+      // Humidifier Controls
+      document.getElementById('hum-toggle').setAttribute('aria-checked', String(r.humOn));
+      document.getElementById('hum-slider').value = r.humTarget;
+      document.getElementById('hum-slider').disabled = !r.humOn;
+      document.getElementById('hum-slider').style.opacity = r.humOn ? '1' : '0.45';
+      document.getElementById('hum-target-label').textContent = `${r.humTarget}%`;
+      document.getElementById('hum-sub').textContent = r.humOn ? `Aktif • Target ${r.humTarget}%` : 'Nonaktif';
+
+      // Air Purifier Controls
+      document.getElementById('purifier-toggle').setAttribute('aria-checked', String(r.purifierOn));
+      document.getElementById('purifier-sub').textContent = r.purifierOn ? `Aktif • ${r.fanSpeed}` : 'Nonaktif';
+      document.querySelectorAll('.fan-btn').forEach(btn => {
+        const selected = btn.dataset.fan === r.fanSpeed && r.purifierOn;
+        btn.style.background = selected ? 'rgba(52, 211, 153, 0.18)' : 'var(--pill-bg)';
+        btn.style.borderColor = selected ? 'rgba(52, 211, 153, 0.55)' : 'var(--card-border)';
+        btn.style.color = selected ? '#34d399' : 'var(--text-secondary)';
+        btn.disabled = !r.purifierOn;
+        btn.style.opacity = r.purifierOn ? '1' : '0.45';
+      });
+
+      // Airflow button highlight
+      const afBtn = document.getElementById('toggle-airflow');
+      afBtn.style.borderColor = state.showAirflow ? 'rgba(56, 189, 248, 0.5)' : 'var(--card-border)';
+      afBtn.style.opacity = state.showAirflow ? '1' : '0.65';
+
+      // Theme icon
+      const themeIcon = document.getElementById('theme-icon');
+      themeIcon.setAttribute('data-lucide', state.isLight ? 'moon' : 'sun');
+
+      // Sim icon
+      const simIcon = document.getElementById('sim-icon');
+      const simText = document.getElementById('sim-text');
+      const liveDot = document.getElementById('live-dot');
+      const liveLabel = document.getElementById('live-label');
+      simIcon.setAttribute('data-lucide', state.simRunning ? 'pause' : 'play');
+      simText.textContent = state.simRunning ? 'Jeda' : 'Lanjut';
+      liveLabel.textContent = state.simRunning ? 'Simulasi Langsung' : 'Dijeda';
+      liveDot.className = state.simRunning
+        ? 'inline-block w-2 h-2 rounded-full bg-emerald-400 live-dot'
+        : 'inline-block w-2 h-2 rounded-full bg-slate-400';
+
+      if (window.lucide) lucide.createIcons();
+      updateChart();
+      syncThreeVisuals();
+    }
+
+    // ---------- Three.js Isometric 3D Cutaway Room ----------
+    let scene, camera, renderer, roomGroup, haloGroup, mistPoints, airflowGroup, acLedMat, lampLight, windowMat, wallMat, floorTopMat;
+    let furnitureGroups = {};
+    let currentSceneRoom = 'living';
+    let roomTransitionProgress = 1;
+    let airflowRibbons = [];
+    let pointerDragging = false;
+    let lastX = 0, lastY = 0;
+    let targetRotY = -0.68, currentRotY = -0.68;
+    let targetRotX = 0.08, currentRotX = 0.08;
+    let rafId = null;
+
+    function initThree() {
+      const container = document.getElementById('three-container');
+      const width = container.clientWidth || 500;
+      const height = container.clientHeight || 420;
+
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+      camera.position.set(0, 4.6, 8.6);
+      camera.lookAt(0, 0.8, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // Lights
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
+      scene.add(hemi);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+      dirLight.position.set(5, 9, 6);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+      rimLight.position.set(-6, 4, -5);
+      scene.add(rimLight);
+
+      roomGroup = new THREE.Group();
+      scene.add(roomGroup);
+
+      // Base Floor Slab
+      const floorBaseGeo = new THREE.BoxGeometry(4.2, 0.24, 4.2);
+      const floorBaseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+      const floorBase = new THREE.Mesh(floorBaseGeo, floorBaseMat);
+      floorBase.position.y = -0.12;
+      floorBase.receiveShadow = true;
+      roomGroup.add(floorBase);
+
+      // Wood Floor Top
+      const floorTopGeo = new THREE.BoxGeometry(4.06, 0.06, 4.06);
+      floorTopMat = new THREE.MeshStandardMaterial({ color: 0xd6bfa2, roughness: 0.65 });
+      const floorTop = new THREE.Mesh(floorTopGeo, floorTopMat);
+      floorTop.position.y = 0.03;
+      floorTop.receiveShadow = true;
+      roomGroup.add(floorTop);
+
+      // Cutaway Walls
+      wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.35, 0.14), wallMat);
+      backWall.position.set(0, 1.18, -2.03);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      roomGroup.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 4.2), wallMat);
+      leftWall.position.set(-2.03, 1.18, 0);
+      leftWall.castShadow = true;
+      leftWall.receiveShadow = true;
+      roomGroup.add(leftWall);
+
+      // Glowing Window on Back Wall
+      const winFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 1.12, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 })
+      );
+      winFrame.position.set(-0.75, 1.32, -1.94);
+      roomGroup.add(winFrame);
+
+      windowMat = new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.65,
+        roughness: 0.2
+      });
+      const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.98), windowMat);
+      winGlass.position.set(-0.75, 1.32, -1.89);
+      roomGroup.add(winGlass);
+
+      // AC Unit on Left Wall (shared across rooms)
+      const acBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.34, 1.05),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+      );
+      acBody.position.set(-1.84, 1.9, -0.3);
+      acBody.castShadow = true;
+      roomGroup.add(acBody);
+
+      acLedMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 1.4
+      });
+      const acLed = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.22), acLedMat);
+      acLed.position.set(-1.71, 1.84, 0.05);
+      roomGroup.add(acLed);
+
+      // Shared Ambient Warm Point Light
+      lampLight = new THREE.PointLight(0xfbbf24, 0.7, 5.0);
+      lampLight.position.set(1.35, 1.5, -1.1);
+      roomGroup.add(lampLight);
+
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.75 });
+      const potMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 });
+
+      // ============ 1. LIVING ROOM (RUANG TAMU) ============
+      const livingGroup = new THREE.Group();
+      const livingRug = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 0.025, 1.75),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.95 })
+      );
+      livingRug.position.set(0.15, 0.072, 0.3);
+      livingRug.receiveShadow = true;
+      livingGroup.add(livingRug);
+
+      const sofaMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+      const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.34, 0.72), sofaMat);
+      sofaSeat.position.set(0.25, 0.28, -0.95);
+      sofaSeat.castShadow = true;
+      livingGroup.add(sofaSeat);
+
+      const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.56, 0.22), sofaMat);
+      sofaBack.position.set(0.25, 0.56, -1.24);
+      sofaBack.castShadow = true;
+      livingGroup.add(sofaBack);
+
+      const sofaArmL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.72), sofaMat);
+      sofaArmL.position.set(-0.62, 0.44, -0.95);
+      livingGroup.add(sofaArmL);
+      const sofaArmR = sofaArmL.clone();
+      sofaArmR.position.x = 1.12;
+      livingGroup.add(sofaArmR);
+
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.14), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.9 }));
+      p1.position.set(-0.22, 0.58, -1.08);
+      p1.rotation.z = 0.12;
+      livingGroup.add(p1);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.14), new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.9 }));
+      p2.position.set(0.75, 0.58, -1.08);
+      p2.rotation.z = -0.1;
+      livingGroup.add(p2);
+
+      const tableTop = new THREE.Mesh(
+        new THREE.BoxGeometry(1.05, 0.08, 0.62),
+        new THREE.MeshStandardMaterial({ color: 0x8b6f4e, roughness: 0.55 })
+      );
+      tableTop.position.set(0.25, 0.34, 0.22);
+      tableTop.castShadow = true;
+      livingGroup.add(tableTop);
+
+      const legGeo = new THREE.CylinderGeometry(0.03, 0.025, 0.28, 8);
+      [[-0.2, -0.02], [0.7, -0.02], [-0.2, 0.46], [0.7, 0.46]].forEach(([x, z]) => {
+        const leg = new THREE.Mesh(legGeo, legMat);
+        leg.position.set(x, 0.19, z);
+        livingGroup.add(leg);
+      });
+
+      const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 10), legMat);
+      lampPole.position.set(1.52, 0.8, -1.4);
+      livingGroup.add(lampPole);
+      const lampShade = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.28, 0.34, 16),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 0.75 })
+      );
+      lampShade.position.set(1.52, 1.58, -1.4);
+      livingGroup.add(lampShade);
+
+      const livingPot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.32, 12), potMat);
+      livingPot.position.set(-1.38, 0.22, 1.32);
+      livingPot.castShadow = true;
+      livingGroup.add(livingPot);
+      const lLeaf1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), foliageMat);
+      lLeaf1.position.set(-1.38, 0.56, 1.32);
+      livingGroup.add(lLeaf1);
+      const lLeaf2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), foliageMat);
+      lLeaf2.position.set(-1.22, 0.74, 1.2);
+      livingGroup.add(lLeaf2);
+
+      const livingPurifier = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.2, 0.22, 0.62, 18),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 })
+      );
+      livingPurifier.position.set(1.42, 0.36, 1.15);
+      livingPurifier.castShadow = true;
+      livingGroup.add(livingPurifier);
+
+      furnitureGroups.living = livingGroup;
+      roomGroup.add(livingGroup);
+
+      // ============ 2. BEDROOM (KAMAR TIDUR) ============
+      const bedroomGroup = new THREE.Group();
+      bedroomGroup.visible = false;
+
+      // Soft cozy bedroom rug
+      const bedRug = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 0.025, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.96, opacity: 0.85, transparent: true })
+      );
+      bedRug.position.set(0.32, 0.072, 0.15);
+      bedRug.receiveShadow = true;
+      bedroomGroup.add(bedRug);
+
+      // Bed Wooden Frame
+      const bedFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(1.88, 0.24, 2.15),
+        new THREE.MeshStandardMaterial({ color: 0x7c5c43, roughness: 0.65 })
+      );
+      bedFrame.position.set(0.38, 0.18, -0.58);
+      bedFrame.castShadow = true;
+      bedroomGroup.add(bedFrame);
+
+      // Headboard
+      const headboard = new THREE.Mesh(
+        new THREE.BoxGeometry(1.94, 0.92, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+      );
+      headboard.position.set(0.38, 0.62, -1.62);
+      headboard.castShadow = true;
+      bedroomGroup.add(headboard);
+
+      // Mattress
+      const mattress = new THREE.Mesh(
+        new THREE.BoxGeometry(1.76, 0.26, 2.02),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 })
+      );
+      mattress.position.set(0.38, 0.42, -0.56);
+      mattress.castShadow = true;
+      bedroomGroup.add(mattress);
+
+      // Cozy Duvet / Blanket
+      const duvet = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.14, 1.38),
+        new THREE.MeshStandardMaterial({ color: 0x818cf8, roughness: 0.92 })
+      );
+      duvet.position.set(0.38, 0.56, -0.2);
+      duvet.castShadow = true;
+      bedroomGroup.add(duvet);
+
+      // Folded Throw Blanket Strip
+      const throwBlanket = new THREE.Mesh(
+        new THREE.BoxGeometry(1.82, 0.15, 0.36),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.9 })
+      );
+      throwBlanket.position.set(0.38, 0.565, 0.32);
+      bedroomGroup.add(throwBlanket);
+
+      // Two Plush Pillows
+      const pillowWhite = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.92 });
+      const bp1 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.38), pillowWhite);
+      bp1.position.set(-0.04, 0.62, -1.3);
+      bp1.rotation.x = 0.22;
+      bedroomGroup.add(bp1);
+      const bp2 = bp1.clone();
+      bp2.position.x = 0.8;
+      bedroomGroup.add(bp2);
+
+      // Nightstand + Warm Bedside Lamp
+      const nightstand = new THREE.Mesh(
+        new THREE.BoxGeometry(0.48, 0.44, 0.44),
+        new THREE.MeshStandardMaterial({ color: 0x8b6f4e, roughness: 0.6 })
+      );
+      nightstand.position.set(1.56, 0.28, -1.36);
+      nightstand.castShadow = true;
+      bedroomGroup.add(nightstand);
+
+      const bedLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.18, 12), legMat);
+      bedLampBase.position.set(1.56, 0.58, -1.36);
+      bedroomGroup.add(bedLampBase);
+      const bedLampShade = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.16, 0.22, 14),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 0.9 })
+      );
+      bedLampShade.position.set(1.56, 0.78, -1.36);
+      bedroomGroup.add(bedLampShade);
+
+      // Tall Minimalist Wardrobe on Left Wall Side
+      const wardrobe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 1.65, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 })
+      );
+      wardrobe.position.set(-1.58, 0.88, 1.1);
+      wardrobe.castShadow = true;
+      bedroomGroup.add(wardrobe);
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 });
+      const wHandle1 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.03), handleMat);
+      wHandle1.position.set(-1.29, 0.95, 1.02);
+      const wHandle2 = wHandle1.clone();
+      wHandle2.position.z = 1.18;
+      bedroomGroup.add(wHandle1, wHandle2);
+
+      // Wall Art Frame above Headboard
+      const artFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.52, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+      );
+      artFrame.position.set(0.72, 1.52, -1.94);
+      const artCanvas = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.03, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x38bdf8, emissiveIntensity: 0.18 })
+      );
+      artCanvas.position.set(0.72, 1.52, -1.9);
+      bedroomGroup.add(artFrame, artCanvas);
+
+      // Small bedside plant
+      const bedPot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.24, 12), potMat);
+      bedPot.position.set(1.52, 0.18, 1.25);
+      const bedLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), foliageMat);
+      bedLeaf.position.set(1.52, 0.44, 1.25);
+      bedroomGroup.add(bedPot, bedLeaf);
+
+      furnitureGroups.bedroom = bedroomGroup;
+      roomGroup.add(bedroomGroup);
+
+      // ============ 3. WORKSPACE / OFFICE (RUANG KERJA) ============
+      const officeGroup = new THREE.Group();
+      officeGroup.visible = false;
+
+      // Crisp geometric office rug
+      const offRug = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 0.025, 1.8),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.94 })
+      );
+      offRug.position.set(0.25, 0.072, 0.18);
+      offRug.receiveShadow = true;
+      officeGroup.add(offRug);
+
+      // Wide Modern Desk
+      const deskTop = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 0.08, 0.82),
+        new THREE.MeshStandardMaterial({ color: 0x9a7b5c, roughness: 0.5 })
+      );
+      deskTop.position.set(0.32, 0.78, -1.25);
+      deskTop.castShadow = true;
+      officeGroup.add(deskTop);
+
+      const deskLegGeo = new THREE.BoxGeometry(0.08, 0.74, 0.68);
+      const dLegL = new THREE.Mesh(deskLegGeo, legMat);
+      dLegL.position.set(-0.56, 0.41, -1.25);
+      const dLegR = dLegL.clone();
+      dLegR.position.x = 1.2;
+      officeGroup.add(dLegL, dLegR);
+
+      // Desk Mat
+      const deskMat = new THREE.Mesh(
+        new THREE.BoxGeometry(1.18, 0.015, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      deskMat.position.set(0.32, 0.828, -1.16);
+      officeGroup.add(deskMat);
+
+      // Dual Glowing Monitors
+      const monFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+      const monScreenMatA = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.8 });
+      const monScreenMatB = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.65 });
+
+      const stand1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.06), legMat);
+      stand1.position.set(0.06, 0.92, -1.45);
+      const mon1 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.04), monFrameMat);
+      mon1.position.set(0.06, 1.16, -1.42);
+      mon1.rotation.y = 0.14;
+      const scr1 = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.36), monScreenMatA);
+      scr1.position.set(0.06, 1.16, -1.395);
+      scr1.rotation.y = 0.14;
+
+      const stand2 = stand1.clone();
+      stand2.position.x = 0.72;
+      const mon2 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.4, 0.04), monFrameMat);
+      mon2.position.set(0.72, 1.15, -1.38);
+      mon2.rotation.y = -0.22;
+      const scr2 = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.34), monScreenMatB);
+      scr2.position.set(0.72, 1.15, -1.355);
+      scr2.rotation.y = -0.22;
+      officeGroup.add(stand1, mon1, scr1, stand2, mon2, scr2);
+
+      // Keyboard
+      const kb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.025, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 })
+      );
+      kb.position.set(0.24, 0.84, -1.12);
+      officeGroup.add(kb);
+
+      // Desk Lamp
+      const dLampArm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 8), legMat);
+      dLampArm.position.set(-0.46, 1.04, -1.32);
+      const dLampHead = new THREE.Mesh(
+        new THREE.ConeGeometry(0.12, 0.14, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 0.85 })
+      );
+      dLampHead.position.set(-0.38, 1.24, -1.26);
+      dLampHead.rotation.z = -0.5;
+      officeGroup.add(dLampArm, dLampHead);
+
+      // Ergonomic Swivel Office Chair
+      const chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.06, 5), legMat);
+      chairBase.position.set(0.32, 0.1, -0.35);
+      const chairStem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.38, 8), legMat);
+      chairStem.position.set(0.32, 0.3, -0.35);
+      const chairSeat = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.1, 0.54),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 })
+      );
+      chairSeat.position.set(0.32, 0.52, -0.35);
+      chairSeat.castShadow = true;
+      const chairBack = new THREE.Mesh(
+        new THREE.BoxGeometry(0.54, 0.64, 0.1),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+      );
+      chairBack.position.set(0.32, 0.86, -0.1);
+      chairBack.castShadow = true;
+      officeGroup.add(chairBase, chairStem, chairSeat, chairBack);
+
+      // Side Bookshelf / Rack with Colorful Books
+      const shelfBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 1.48, 0.96),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
+      );
+      shelfBody.position.set(1.62, 0.8, 0.45);
+      shelfBody.castShadow = true;
+      officeGroup.add(shelfBody);
+
+      const bookColors = [0x38bdf8, 0xfb923c, 0x34d399, 0x818cf8, 0xf472b6];
+      bookColors.forEach((col, i) => {
+        const book = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.24, 0.08),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })
+        );
+        book.position.set(1.42, 1.15 - Math.floor(i / 3) * 0.42, 0.22 + (i % 3) * 0.18);
+        officeGroup.add(book);
+      });
+
+      // Office Plant
+      const offPot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.3, 12), potMat);
+      offPot.position.set(-1.35, 0.21, 1.28);
+      const offLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), foliageMat);
+      offLeaf.position.set(-1.35, 0.54, 1.28);
+      officeGroup.add(offPot, offLeaf);
+
+      // Small White Filing Cabinet
+      const cabinet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.56, 0.58),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 })
+      );
+      cabinet.position.set(-1.35, 0.34, -0.45);
+      cabinet.castShadow = true;
+      officeGroup.add(cabinet);
+
+      furnitureGroups.office = officeGroup;
+      roomGroup.add(officeGroup);
+
+            // Animated Glowing Airflow Ribbons
+      airflowGroup = new THREE.Group();
+      roomGroup.add(airflowGroup);
+      airflowRibbons = [];
+
+      const ribbonSpecs = [
+        { zStart: -0.5, zEnd: -0.1, yDip: 1.05, curveOut: 0.7 },
+        { zStart: -0.25, zEnd: 0.35, yDip: 0.9, curveOut: 1.15 },
+        { zStart: 0.05, zEnd: 0.85, yDip: 1.2, curveOut: 0.95 },
+        { zStart: -0.65, zEnd: -0.75, yDip: 1.35, curveOut: 0.6 }
+      ];
+
+      ribbonSpecs.forEach((spec, idx) => {
+        const pts = [
+          new THREE.Vector3(-1.68, 1.82, spec.zStart),
+          new THREE.Vector3(-0.7, spec.yDip + 0.35, spec.zStart + spec.curveOut * 0.35),
+          new THREE.Vector3(0.45, spec.yDip, spec.zEnd + 0.25),
+          new THREE.Vector3(1.5, spec.yDip + 0.45, spec.zEnd)
+        ];
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const geo = new THREE.TubeGeometry(curve, 36, 0.042, 8, false);
+        const mat = new THREE.MeshBasicMaterial({
+          color: idx % 2 === 0 ? 0x38bdf8 : 0xfb923c,
+          transparent: true,
+          opacity: 0.52,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        airflowGroup.add(mesh);
+
+        // Moving energy pulse bead along each curve
+        const beadGeo = new THREE.SphereGeometry(0.085, 10, 10);
+        const beadMat = new THREE.MeshBasicMaterial({
+          color: idx % 2 === 0 ? 0x7dd3fc : 0xfdba74,
+          transparent: true,
+          opacity: 0.9
+        });
+        const bead = new THREE.Mesh(beadGeo, beadMat);
+        airflowGroup.add(bead);
+
+        airflowRibbons.push({ curve, mat, bead, beadMat, phase: idx * 0.26 });
+      });
+
+      // Humidity Mist Particles
+      const particleCount = 120;
+      const positions = new Float32Array(particleCount * 3);
+      for (let i = 0; i < particleCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 3.4;
+        positions[i * 3 + 1] = 0.4 + Math.random() * 1.9;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 3.4;
+      }
+      const mistGeo = new THREE.BufferGeometry();
+      mistGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const mistMat = new THREE.PointsMaterial({
+        color: 0xe0f2fe,
+        size: 0.09,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false
+      });
+      mistPoints = new THREE.Points(mistGeo, mistMat);
+      roomGroup.add(mistPoints);
+
+      // Floating Thermal Halo Ring above room
+      haloGroup = new THREE.Group();
+      haloGroup.position.set(0, 2.72, 0);
+      haloGroup.rotation.x = Math.PI / 2;
+
+      const ring1 = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.032, 12, 64, Math.PI * 1.35),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+      );
+      const ring2 = new THREE.Mesh(
+        new THREE.TorusGeometry(0.76, 0.024, 12, 64, Math.PI * 1.1),
+        new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.78 })
+      );
+      ring2.rotation.z = Math.PI * 0.9;
+      haloGroup.add(ring1, ring2);
+      roomGroup.add(haloGroup);
+
+      // Pointer drag interactions (mouse & touch)
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', (e) => {
+        pointerDragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        dom.setPointerCapture(e.pointerId);
+      });
+      dom.addEventListener('pointermove', (e) => {
+        if (!pointerDragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        targetRotY += dx * 0.008;
+        targetRotX = Math.max(-0.22, Math.min(0.42, targetRotX + dy * 0.005));
+      });
+      const endDrag = () => { pointerDragging = false; };
+      dom.addEventListener('pointerup', endDrag);
+      dom.addEventListener('pointercancel', endDrag);
+
+      // Resize observer
+      const ro = new ResizeObserver(() => {
+        if (!container || !renderer || !camera) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w < 10 || h < 10) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+      ro.observe(container);
+
+      syncThreeVisuals();
+      startAnimationLoop();
+    }
+
+    function syncThreeVisuals() {
+      if (!airflowGroup || !mistPoints || !acLedMat) return;
+      const r = getRoom();
+
+      // Switch 3D room furniture with smooth bounce transition when changing rooms
+      if (currentSceneRoom !== state.activeRoom && furnitureGroups[state.activeRoom]) {
+        currentSceneRoom = state.activeRoom;
+        Object.entries(furnitureGroups).forEach(([key, grp]) => {
+          grp.visible = (key === state.activeRoom);
+        });
+        roomTransitionProgress = 0;
+        const activeGrp = furnitureGroups[state.activeRoom];
+        activeGrp.scale.set(0.86, 0.86, 0.86);
+        activeGrp.position.y = -0.18;
+
+        // Subtle wall & floor mood shift per room
+        if (wallMat && floorTopMat) {
+          if (state.activeRoom === 'bedroom') {
+            wallMat.color.setHex(0xd8e0f0);
+            floorTopMat.color.setHex(0xcab49d);
+            if (lampLight) lampLight.color.setHex(0xfcd34d);
+          } else if (state.activeRoom === 'office') {
+            wallMat.color.setHex(0xe5eaef);
+            floorTopMat.color.setHex(0xc9c3b8);
+            if (lampLight) lampLight.color.setHex(0xe0f2fe);
+          } else {
+            wallMat.color.setHex(0xe2e8f0);
+            floorTopMat.color.setHex(0xd6bfa2);
+            if (lampLight) lampLight.color.setHex(0xfbbf24);
+          }
+        }
+      }
+
+      airflowGroup.visible = state.showAirflow && (r.acOn || r.purifierOn);
+
+      // Color tone reacts to room temperature
+      const warmFactor = Math.max(0, Math.min(1, (r.temp - 22) / 6));
+      const coolColor = new THREE.Color(0x38bdf8);
+      const warmColor = new THREE.Color(0xfb923c);
+
+      airflowRibbons.forEach((rb, i) => {
+        const blend = i % 2 === 0 ? warmFactor * 0.55 : 0.35 + warmFactor * 0.65;
+        rb.mat.color.copy(coolColor).lerp(warmColor, blend);
+        rb.mat.opacity = r.acOn ? 0.55 : 0.28;
+        rb.beadMat.color.copy(coolColor).lerp(warmColor, blend);
+      });
+
+      // Mist opacity reacts to humidity
+      const humNorm = Math.max(0.08, Math.min(0.85, (r.humidity - 25) / 65));
+      mistPoints.material.opacity = r.humOn ? humNorm * 0.72 : humNorm * 0.35;
+
+      // AC LED glow
+      if (r.acOn) {
+        acLedMat.color.setHex(0x38bdf8);
+        acLedMat.emissive.setHex(0x38bdf8);
+        acLedMat.emissiveIntensity = 1.6;
+      } else {
+        acLedMat.color.setHex(0x64748b);
+        acLedMat.emissive.setHex(0x000000);
+        acLedMat.emissiveIntensity = 0;
+      }
+
+      // Warm window glow adjustment for light/dark theme
+      if (windowMat) {
+        windowMat.emissiveIntensity = state.isLight ? 0.35 : 0.75;
+      }
+      if (lampLight) {
+        lampLight.intensity = state.isLight ? 0.35 : 0.8;
+      }
+    }
+
+    function startAnimationLoop() {
+      if (rafId) cancelAnimationFrame(rafId);
+      const clock = new THREE.Clock();
+
+      function animate() {
+        rafId = requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        const r = getRoom();
+
+        // Smooth camera damping
+        currentRotY += (targetRotY - currentRotY) * 0.08;
+        currentRotX += (targetRotX - currentRotX) * 0.08;
+        roomGroup.rotation.y = currentRotY + Math.sin(t * 0.35) * 0.025;
+        roomGroup.rotation.x = currentRotX;
+        roomGroup.position.y = Math.sin(t * 0.8) * 0.06;
+
+        // Smooth furniture pop-in transition on room switch
+        if (roomTransitionProgress < 1 && furnitureGroups[currentSceneRoom]) {
+          roomTransitionProgress = Math.min(1, roomTransitionProgress + 0.065);
+          const ease = 1 - Math.pow(1 - roomTransitionProgress, 3);
+          const s = 0.86 + ease * 0.14;
+          const activeGrp = furnitureGroups[currentSceneRoom];
+          activeGrp.scale.set(s, s, s);
+          activeGrp.position.y = (1 - ease) * -0.18;
+        }
+
+        // Halo ring rotation
+        if (haloGroup) {
+          haloGroup.rotation.z = t * 0.45;
+        }
+
+        // Airflow beads motion
+        const speedMult = r.purifierOn
+          ? (r.fanSpeed === 'High' ? 0.55 : r.fanSpeed === 'Auto' ? 0.35 : 0.22)
+          : (r.acOn ? 0.25 : 0.12);
+
+        airflowRibbons.forEach((rb, i) => {
+          const u = (t * speedMult + rb.phase) % 1;
+          rb.curve.getPointAt(u, rb.bead.position);
+          rb.mat.opacity = (r.acOn ? 0.38 : 0.18) + Math.sin(t * 2.2 + i) * 0.14;
+        });
+
+        // Mist floating drift
+        if (mistPoints) {
+          mistPoints.rotation.y = t * 0.06;
+          mistPoints.position.y = Math.sin(t * 0.55) * 0.08;
+        }
+
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // ---------- Live Simulation Step ----------
+    let simInterval = null;
+    function startSimulation() {
+      if (simInterval) clearInterval(simInterval);
+      simInterval = setInterval(() => {
+        if (!state.simRunning) return;
+        const r = getRoom();
+        r.prevTemp = r.temp;
+
+        // Pull temp gently toward AC target if on, else drift slightly toward ambient 27°C
+        const desiredTemp = r.acOn ? r.acTarget : 27.2;
+        const noiseT = (Math.random() - 0.5) * 0.16;
+        r.temp = Math.max(17, Math.min(33, r.temp + (desiredTemp - r.temp) * 0.12 + noiseT));
+
+        // Pull humidity gently toward Humidifier target if on
+        const desiredHum = r.humOn ? r.humTarget : 62;
+        const noiseH = (Math.random() - 0.5) * 1.1;
+        r.humidity = Math.max(28, Math.min(86, r.humidity + (desiredHum - r.humidity) * 0.1 + noiseH));
+
+        // Update latest chart point
+        r.tempHistory[r.tempHistory.length - 1] = Number(r.temp.toFixed(1));
+        r.humHistory[r.humHistory.length - 1] = Math.round(r.humidity);
+
+        renderUI();
+      }, 2400);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('clock-label').textContent = `${hh}:${mm}`;
+    }
+
+    // ---------- Event Bindings ----------
+    function bindEvents() {
+      // Room selection
+      document.querySelectorAll('.room-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeRoom = btn.dataset.room;
+          renderUI();
+          showToast(`Beralih ke ${getRoom().name}`);
+        });
+      });
+
+      // Theme toggle
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        state.isLight = !state.isLight;
+        document.documentElement.classList.toggle('light', state.isLight);
+        document.documentElement.classList.toggle('dark', !state.isLight);
+        try { localStorage.setItem('atmosku-theme', state.isLight ? 'light' : 'dark'); } catch (_) {}
+        renderUI();
+      });
+
+      // Simulation pause/resume
+      document.getElementById('sim-toggle').addEventListener('click', () => {
+        state.simRunning = !state.simRunning;
+        renderUI();
+        showToast(state.simRunning ? 'Simulasi otomatis dilanjutkan' : 'Simulasi otomatis dijeda');
+      });
+
+      // Toggle airflow
+      document.getElementById('toggle-airflow').addEventListener('click', () => {
+        state.showAirflow = !state.showAirflow;
+        renderUI();
+      });
+
+      // Reset camera
+      document.getElementById('reset-camera').addEventListener('click', () => {
+        targetRotY = -0.68;
+        targetRotX = 0.08;
+        showToast('Sudut kamera 3D direset');
+      });
+
+      // AC toggle & controls
+      document.getElementById('ac-toggle').addEventListener('click', () => {
+        const r = getRoom();
+        r.acOn = !r.acOn;
+        renderUI();
+      });
+      document.getElementById('ac-slider').addEventListener('input', (e) => {
+        const r = getRoom();
+        r.acTarget = Number(e.target.value);
+        renderUI();
+      });
+      document.querySelectorAll('.ac-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = getRoom();
+          r.acMode = btn.dataset.acMode;
+          renderUI();
+        });
+      });
+
+      // Humidifier toggle & slider
+      document.getElementById('hum-toggle').addEventListener('click', () => {
+        const r = getRoom();
+        r.humOn = !r.humOn;
+        renderUI();
+      });
+      document.getElementById('hum-slider').addEventListener('input', (e) => {
+        const r = getRoom();
+        r.humTarget = Number(e.target.value);
+        renderUI();
+      });
+
+      // Air Purifier toggle & speed
+      document.getElementById('purifier-toggle').addEventListener('click', () => {
+        const r = getRoom();
+        r.purifierOn = !r.purifierOn;
+        renderUI();
+      });
+      document.querySelectorAll('.fan-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = getRoom();
+          r.fanSpeed = btn.dataset.fan;
+          renderUI();
+        });
+      });
+
+      // Presets
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = getRoom();
+          if (btn.dataset.preset === 'nyaman') {
+            r.acOn = true; r.acTarget = 24; r.acMode = 'Cool';
+            r.humOn = true; r.humTarget = 55;
+            r.purifierOn = true; r.fanSpeed = 'Auto';
+            showToast(`Preset Nyaman diterapkan di ${r.name}`);
+          } else {
+            r.acOn = true; r.acTarget = 26; r.acMode = 'Eco';
+            r.humOn = false;
+            r.purifierOn = true; r.fanSpeed = 'Low';
+            showToast(`Preset Hemat Energi diterapkan di ${r.name}`);
+          }
+          renderUI();
+        });
+      });
+    }
+
+
+    // ---------- Apps Script API Integration ----------
+    const LS_API_URL = 'atmosku-api-url';
+    const LS_SESSION = 'atmosku-session';
+
+    try {
+      state.apiUrl = localStorage.getItem(LS_API_URL) || '';
+      state.sessionToken = localStorage.getItem(LS_SESSION) || '';
+    } catch (_) {}
+
+    async function apiPost(payload) {
+      if (!state.apiUrl) throw new Error('URL Apps Script belum diatur.');
+      const res = await fetch(state.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Hindari CORS preflight di Apps Script
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) {
+        throw new Error('Respon server bukan JSON valid.');
+      }
+      return json;
+    }
+
+    function renderDeviceMapList() {
+      const wrap = document.getElementById('device-map-list');
+      if (!wrap) return;
+      wrap.innerHTML = Object.entries(state.rooms).map(([key, rm]) => {
+        const seen = rm.last_seen ? new Date(rm.last_seen).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'Mode Demo';
+        return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border" style="background: var(--pill-bg); border-color: var(--card-border);">
+          <div>
+            <div class="font-semibold">${rm.name}</div>
+            <div class="font-mono text-[11px]" style="color: var(--text-muted);">${rm.device_id || '-'} • key: ${key}</div>
+          </div>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">${seen}</span>
+        </div>`;
+      }).join('');
+    }
+
+    function openSettings() {
+      document.getElementById('api-url-input').value = state.apiUrl || '';
+      renderDeviceMapList();
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeSettings() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function unlockDashboard(isDemo) {
+      state.demoMode = Boolean(isDemo);
+      document.getElementById('login-overlay').classList.add('hidden');
+      document.getElementById('live-label').textContent = state.demoMode ? 'Mode Demo' : 'Spreadsheet Live';
+      if (!state.demoMode) {
+        state.simRunning = false;
+        fetchDashboardFromApi();
+      } else {
+        state.simRunning = true;
+      }
+      renderUI();
+    }
+
+    function lockDashboard() {
+      state.sessionToken = '';
+      state.demoMode = false;
+      try { localStorage.removeItem(LS_SESSION); } catch (_) {}
+      document.getElementById('login-password').value = '';
+      document.getElementById('login-error').classList.add('hidden');
+      document.getElementById('login-overlay').classList.remove('hidden');
+      closeSettings();
+    }
+
+    async function fetchDashboardFromApi() {
+      if (state.demoMode || !state.apiUrl || !state.sessionToken) return;
+      try {
+        const res = await apiPost({ action: 'get_dashboard', session: state.sessionToken });
+        if (!res.ok) {
+          if (res.code === 'AUTH_REQUIRED') {
+            lockDashboard();
+            showToast('Sesi berakhir, silakan login ulang.');
+          }
+          return;
+        }
+        if (res.rooms) {
+          Object.entries(res.rooms).forEach(([key, incoming]) => {
+            if (!state.rooms[key]) return;
+            state.rooms[key].prevTemp = state.rooms[key].temp;
+            Object.assign(state.rooms[key], incoming);
+          });
+          renderDeviceMapList();
+          renderUI();
+        }
+      } catch (err) {
+        showToast('Gagal sinkron ke Spreadsheet: ' + err.message);
+      }
+    }
+
+    async function pushControlToApi(patch) {
+      if (state.demoMode || !state.apiUrl || !state.sessionToken) return;
+      try {
+        await apiPost(Object.assign({
+          action: 'update_control',
+          session: state.sessionToken,
+          room_key: state.activeRoom
+        }, patch));
+      } catch (_) {}
+    }
+
+    // Override live control listeners to also persist to Google Sheets
+    function bindAuthAndApiEvents() {
+      const loginForm = document.getElementById('login-form');
+      const errEl = document.getElementById('login-error');
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errEl.classList.add('hidden');
+        const pw = document.getElementById('login-password').value;
+        if (!state.apiUrl) {
+          errEl.textContent = 'URL Apps Script belum diisi. Klik "Atur URL API" atau coba "Masuk Mode Demo".';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const btn = document.getElementById('login-submit');
+        btn.disabled = true;
+        btn.textContent = 'Memverifikasi...';
+        try {
+          const res = await apiPost({ action: 'login', password: pw });
+          if (!res.ok) {
+            errEl.textContent = res.error || 'Password salah.';
+            errEl.classList.remove('hidden');
+          } else {
+            state.sessionToken = res.session;
+            try { localStorage.setItem(LS_SESSION, res.session); } catch (_) {}
+            unlockDashboard(false);
+            showToast('Login berhasil! Terhubung ke Spreadsheet.');
+          }
+        } catch (err) {
+          errEl.textContent = 'Gagal menghubungi Apps Script: ' + err.message;
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Masuk ke Dashboard';
+        }
+      });
+
+      document.getElementById('toggle-pw-vis').addEventListener('click', () => {
+        const inp = document.getElementById('login-password');
+        const icon = document.getElementById('pw-vis-icon');
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        icon.setAttribute('data-lucide', show ? 'eye-off' : 'eye');
+        if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('enter-demo-btn').addEventListener('click', () => {
+        unlockDashboard(true);
+        showToast('Masuk Mode Demo (simulasi lokal).');
+      });
+
+      document.getElementById('open-settings-from-login').addEventListener('click', openSettings);
+      document.getElementById('settings-toggle').addEventListener('click', openSettings);
+      document.getElementById('close-settings').addEventListener('click', closeSettings);
+      document.getElementById('logout-btn').addEventListener('click', lockDashboard);
+
+      document.getElementById('save-api-btn').addEventListener('click', () => {
+        const val = document.getElementById('api-url-input').value.trim();
+        state.apiUrl = val;
+        try { localStorage.setItem(LS_API_URL, val); } catch (_) {}
+        showToast(val ? 'URL Apps Script disimpan.' : 'URL dikosongkan (Mode Demo).');
+        closeSettings();
+      });
+
+      // Generate token for a new (or rotated) device
+      document.getElementById('gen-token-btn').addEventListener('click', async () => {
+        const deviceId = document.getElementById('new-dev-id').value.trim();
+        const roomKey = document.getElementById('new-room-key').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        const roomName = document.getElementById('new-room-name').value.trim();
+
+        if (!deviceId || !roomKey || !roomName) {
+          showToast('Lengkapi Device ID, Key, dan Nama Ruangan.');
+          return;
+        }
+
+        const btn = document.getElementById('gen-token-btn');
+        const box = document.getElementById('gen-token-result');
+        const codeEl = document.getElementById('gen-token-value');
+
+        btn.disabled = true;
+        try {
+          let tokenText = '';
+          if (!state.demoMode && state.apiUrl && state.sessionToken) {
+            const res = await apiPost({
+              action: 'register_device',
+              session: state.sessionToken,
+              device_id: deviceId,
+              room_key: roomKey,
+              room_name: roomName
+            });
+            if (!res.ok) {
+              showToast(res.error || 'Gagal generate token.');
+              return;
+            }
+            tokenText = res.token;
+          } else {
+            // Demo preview token (gunakan crypto random bila tersedia)
+            const arr = new Uint8Array(18);
+            if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(arr);
+            else for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+            tokenText = 'as_demo_' + Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+            showToast('Mode Demo: token pratinjau dibuat secara lokal.');
+          }
+
+          // Simpan pemetaan baru di state agar langsung muncul di daftar
+          if (!state.rooms[roomKey]) {
+            state.rooms[roomKey] = {
+              name: roomName,
+              device_id: deviceId,
+              last_seen: null,
+              temp: 24.5,
+              prevTemp: 24.5,
+              humidity: 55,
+              acOn: true,
+              acTarget: 24,
+              acMode: 'Eco',
+              humOn: true,
+              humTarget: 55,
+              purifierOn: true,
+              fanSpeed: 'Auto',
+              labels: ['--:--'],
+              tempHistory: [24.5],
+              humHistory: [55]
+            };
+          } else {
+            state.rooms[roomKey].device_id = deviceId;
+            state.rooms[roomKey].name = roomName;
+          }
+
+          codeEl.textContent = tokenText;
+          box.classList.remove('hidden');
+          box.classList.add('flex');
+          renderDeviceMapList();
+          if (state.activeRoom === roomKey) renderUI();
+          if (window.lucide) lucide.createIcons();
+          if (!state.demoMode && state.apiUrl && state.sessionToken) {
+            showToast(`Token baru dibuat untuk ${deviceId} (${roomName})`);
+          }
+        } catch (err) {
+          showToast('Error: ' + err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Copy generated token with execCommand fallback
+      document.getElementById('copy-token-btn').addEventListener('click', async () => {
+        const val = document.getElementById('gen-token-value').textContent || '';
+        if (!val) return;
+        try {
+          await navigator.clipboard.writeText(val);
+          showToast('Token disalin ke clipboard!');
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = val;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); showToast('Token disalin!'); } catch (__) { showToast('Salin manual dari kotak token.'); }
+          document.body.removeChild(ta);
+        }
+      });
+
+      document.getElementById('refresh-api-btn').addEventListener('click', () => {
+        fetchDashboardFromApi();
+        showToast('Menyinkronkan data dari Spreadsheet...');
+      });
+
+      // Persist control updates when connected to backend
+      document.getElementById('ac-toggle').addEventListener('click', () => pushControlToApi({ acOn: getRoom().acOn }));
+      document.getElementById('ac-slider').addEventListener('change', () => pushControlToApi({ acTarget: getRoom().acTarget }));
+      document.querySelectorAll('.ac-mode-btn').forEach(b => b.addEventListener('click', () => pushControlToApi({ acMode: getRoom().acMode })));
+      document.getElementById('hum-toggle').addEventListener('click', () => pushControlToApi({ humOn: getRoom().humOn }));
+      document.getElementById('hum-slider').addEventListener('change', () => pushControlToApi({ humTarget: getRoom().humTarget }));
+      document.getElementById('purifier-toggle').addEventListener('click', () => pushControlToApi({ purifierOn: getRoom().purifierOn }));
+      document.querySelectorAll('.fan-btn').forEach(b => b.addEventListener('click', () => pushControlToApi({ fanSpeed: getRoom().fanSpeed })));
+
+      // Poll API every 30s when signed in
+      setInterval(() => {
+        if (!state.demoMode && state.apiUrl && state.sessionToken) fetchDashboardFromApi();
+      }, 30000);
+
+      // Auto-unlock if valid session already exists
+      if (state.apiUrl && state.sessionToken) {
+        unlockDashboard(false);
+      }
+    }
+
+    // ---------- Boot ----------
+    window.addEventListener('DOMContentLoaded', () => {
+      updateClock();
+      setInterval(updateClock, 30000);
+      initChart();
+      initThree();
+      bindEvents();
+      renderUI();
+      startSimulation();
+
+      // Daftarkan Service Worker PWA hanya saat diakses lewat HTTP/HTTPS (GitHub Pages)
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+      bindAuthAndApiEvents();
+    });
+  </script>
+</body>
+</html>
