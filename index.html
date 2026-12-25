@@ -1865,22 +1865,177 @@
       return json;
     }
 
+    const revealedTokens = {};
+    let pendingDeleteKey = null;
+
+    function getDemoTokenForRoom(roomKey, rm) {
+      if (rm.demo_token) return rm.demo_token;
+      const seed = (rm.device_id || roomKey).toLowerCase().replace(/[^a-z0-9]/g, '');
+      rm.demo_token = 'as_demo_' + seed + '_9f4c2a8b1d';
+      return rm.demo_token;
+    }
+
+    async function copyPlainText(val, okMsg) {
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast(okMsg || 'Token disalin ke clipboard!');
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = val; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast(okMsg || 'Token disalin!'); } catch (__) { showToast('Salin manual dari kotak token.'); }
+        document.body.removeChild(ta);
+      }
+    }
+
     function renderDeviceMapList() {
       const wrap = document.getElementById('device-map-list');
       if (!wrap) return;
-      wrap.innerHTML = Object.entries(state.rooms).map(([key, rm]) => {
-        const seen = rm.last_seen ? new Date(rm.last_seen).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'Mode Demo';
-        return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border" style="background: var(--pill-bg); border-color: var(--card-border);">
-          <div>
-            <div class="font-semibold">${rm.name}</div>
-            <div class="font-mono text-[11px]" style="color: var(--text-muted);">${rm.device_id || '-'} • key: ${key}</div>
+      const entries = Object.entries(state.rooms);
+      if (!entries.length) {
+        wrap.innerHTML = `<div class="text-center py-3 text-xs rounded-xl border border-dashed" style="border-color: var(--card-border); color: var(--text-muted);">Belum ada perangkat terdaftar.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = entries.map(([key, rm]) => {
+        const seen = rm.last_seen
+          ? new Date(rm.last_seen).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+          : 'Mode Demo';
+        const isShown = Boolean(revealedTokens[key]);
+        const isConfirming = pendingDeleteKey === key;
+        const canDelete = entries.length > 1;
+        const tokenHtml = isShown
+          ? `<div class="mt-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border" style="background: rgba(0,0,0,0.28); border-color: rgba(56,189,248,0.28);">
+               <code class="text-[11px] font-mono break-all select-all text-sky-300">${revealedTokens[key]}</code>
+               <button type="button" data-copy-dev="${key}" class="px-2 py-1 rounded-md bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-[10px] font-medium flex-shrink-0">Salin</button>
+             </div>`
+          : '';
+        const deleteBtnHtml = isConfirming
+          ? `<button type="button" data-confirm-del="${key}" class="px-2 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-[10px] font-semibold">Yakin?</button>
+             <button type="button" data-cancel-del="${key}" class="px-2 py-1 rounded-lg border text-[10px]" style="border-color: var(--card-border); color: var(--text-secondary);">Batal</button>`
+          : `<button type="button" data-del-dev="${key}" title="${canDelete ? 'Hapus perangkat ini' : 'Minimal 1 ruangan harus tersisa'}" ${canDelete ? '' : 'disabled'} class="p-1.5 rounded-lg border text-rose-400 hover:bg-rose-500/10 transition-colors disabled:opacity-35 disabled:cursor-not-allowed" style="border-color: rgba(244,63,94,0.28);">
+               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+             </button>`;
+
+        return `<div class="px-3 py-2.5 rounded-xl border" style="background: var(--pill-bg); border-color: var(--card-border);">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-semibold truncate">${rm.name}</div>
+              <div class="font-mono text-[10px] truncate" style="color: var(--text-muted);">${rm.device_id || '-'} • key: ${key}</div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <span class="hidden sm:inline text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">${seen}</span>
+              <button type="button" data-toggle-tok="${key}" title="${isShown ? 'Sembunyikan token' : 'Lihat token perangkat'}" class="p-1.5 rounded-lg border hover:border-sky-400/50 transition-colors" style="border-color: var(--card-border); color: ${isShown ? '#38bdf8' : 'var(--text-secondary)'};">
+                <i data-lucide="${isShown ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
+              </button>
+              ${deleteBtnHtml}
+            </div>
           </div>
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">${seen}</span>
+          ${tokenHtml}
         </div>`;
       }).join('');
+
+      // Attach listeners for View/Hide token
+      wrap.querySelectorAll('[data-toggle-tok]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const key = btn.dataset.toggleTok;
+          if (revealedTokens[key]) {
+            delete revealedTokens[key];
+            renderDeviceMapList();
+            return;
+          }
+          const rm = state.rooms[key];
+          if (!rm) return;
+          if (!state.demoMode && state.apiUrl && state.sessionToken) {
+            try {
+              const res = await apiPost({
+                action: 'get_device_token',
+                session: state.sessionToken,
+                device_id: rm.device_id
+              });
+              if (!res.ok) {
+                showToast(res.error || 'Token tidak dapat diambil.');
+                return;
+              }
+              revealedTokens[key] = res.token;
+            } catch (err) {
+              showToast('Gagal mengambil token: ' + err.message);
+              return;
+            }
+          } else {
+            revealedTokens[key] = getDemoTokenForRoom(key, rm);
+          }
+          renderDeviceMapList();
+        });
+      });
+
+      // Attach listeners for Copy token
+      wrap.querySelectorAll('[data-copy-dev]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.copyDev;
+          copyPlainText(revealedTokens[key], `Token ${state.rooms[key]?.device_id || ''} disalin!`);
+        });
+      });
+
+      // Attach listeners for inline Delete confirmation
+      wrap.querySelectorAll('[data-del-dev]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pendingDeleteKey = btn.dataset.delDev;
+          renderDeviceMapList();
+        });
+      });
+      wrap.querySelectorAll('[data-cancel-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pendingDeleteKey = null;
+          renderDeviceMapList();
+        });
+      });
+      wrap.querySelectorAll('[data-confirm-del]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const key = btn.dataset.confirmDel;
+          const rm = state.rooms[key];
+          if (!rm) return;
+          if (Object.keys(state.rooms).length <= 1) {
+            showToast('Minimal 1 ruangan harus tersisa.');
+            return;
+          }
+
+          if (!state.demoMode && state.apiUrl && state.sessionToken) {
+            try {
+              const res = await apiPost({
+                action: 'delete_device',
+                session: state.sessionToken,
+                device_id: rm.device_id,
+                room_key: key
+              });
+              if (!res.ok) {
+                showToast(res.error || 'Gagal menghapus perangkat di Spreadsheet.');
+                return;
+              }
+            } catch (err) {
+              showToast('Error hapus: ' + err.message);
+              return;
+            }
+          }
+
+          delete state.rooms[key];
+          delete revealedTokens[key];
+          pendingDeleteKey = null;
+          if (state.activeRoom === key) {
+            state.activeRoom = Object.keys(state.rooms)[0];
+          }
+          try { localStorage.setItem('atmosku-rooms', JSON.stringify(state.rooms)); } catch (_) {}
+          renderDeviceMapList();
+          renderUI();
+          showToast(`Perangkat ${rm.device_id} (${rm.name}) dihapus.`);
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
     }
 
-    function openSettings() {
+        function openSettings() {
       document.getElementById('api-url-input').value = state.apiUrl || '';
       renderDeviceMapList();
       const modal = document.getElementById('settings-modal');
@@ -2085,6 +2240,7 @@
             state.rooms[roomKey].name = roomName;
           }
 
+          revealedTokens[roomKey] = tokenText;
           codeEl.textContent = tokenText;
           box.classList.remove('hidden');
           box.classList.add('flex');
