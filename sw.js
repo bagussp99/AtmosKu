@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atmosku-shell-v1';
+const CACHE_NAME = 'atmosku-shell-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -28,7 +28,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   // Jangan cache request POST / API Google Apps Script
-  if (req.method !== 'GET' || req.url.includes('script.google.com')) {
+  if (req.method !== 'GET' || req.url.includes('script.google.com') || req.url.includes('config.json')) {
     return;
   }
 

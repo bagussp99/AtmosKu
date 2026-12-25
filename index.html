@@ -991,6 +991,8 @@
     let currentSceneRoom = 'bedroom';
     let roomTransitionProgress = 1;
     let airflowRibbons = [];
+    let hudSprite = null, hudCanvas = null, hudCtx = null, hudTexture = null;
+    let lastHudKey = '';
     let pointerDragging = false;
     let lastX = 0, lastY = 0;
     let targetRotY = -0.68, currentRotY = -0.68;
@@ -1006,7 +1008,7 @@
 
       camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
       camera.position.set(0, 4.6, 8.6);
-      camera.lookAt(0, 0.8, 0);
+      camera.lookAt(0, 0.58, 0);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setSize(width, height);
@@ -1536,6 +1538,25 @@
       haloGroup.add(ring1, ring2);
       roomGroup.add(haloGroup);
 
+      // Floating 3D Temperature & Humidity HUD Badge (always faces camera)
+      hudCanvas = document.createElement('canvas');
+      hudCanvas.width = 512;
+      hudCanvas.height = 200;
+      hudCtx = hudCanvas.getContext('2d');
+      hudTexture = new THREE.CanvasTexture(hudCanvas);
+      hudTexture.minFilter = THREE.LinearFilter;
+      hudTexture.magFilter = THREE.LinearFilter;
+      const hudMat = new THREE.SpriteMaterial({
+        map: hudTexture,
+        transparent: true,
+        depthTest: false
+      });
+      hudSprite = new THREE.Sprite(hudMat);
+      hudSprite.position.set(0, -0.58, 1.55);
+      hudSprite.scale.set(2.2, 0.86, 1);
+      hudSprite.renderOrder = 999;
+      roomGroup.add(hudSprite);
+
       // Pointer drag interactions (mouse & touch)
       const dom = renderer.domElement;
       dom.addEventListener('pointerdown', (e) => {
@@ -1571,6 +1592,91 @@
 
       syncThreeVisuals();
       startAnimationLoop();
+    }
+
+    function updateHudSprite(r) {
+      if (!hudCtx || !hudTexture || !hudCanvas) return;
+      const comfort = computeComfort(r.temp, r.humidity);
+      const tStr = r.temp.toFixed(1) + '°C';
+      const hStr = Math.round(r.humidity) + '%';
+      const key = `${tStr}|${hStr}|${comfort.label}|${state.isLight ? 'L' : 'D'}`;
+      if (key === lastHudKey) return;
+      lastHudKey = key;
+
+      const ctx = hudCtx;
+      const w = hudCanvas.width;
+      const h = hudCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Rounded glass pill background
+      const x = 16, y = 20, rw = w - 32, rh = h - 40, rad = 38;
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.lineTo(x + rw - rad, y);
+      ctx.quadraticCurveTo(x + rw, y, x + rw, y + rad);
+      ctx.lineTo(x + rw, y + rh - rad);
+      ctx.quadraticCurveTo(x + rw, y + rh, x + rw - rad, y + rh);
+      ctx.lineTo(x + rad, y + rh);
+      ctx.quadraticCurveTo(x, y + rh, x, y + rh - rad);
+      ctx.lineTo(x, y + rad);
+      ctx.quadraticCurveTo(x, y, x + rad, y);
+      ctx.closePath();
+
+      const bgGrad = ctx.createLinearGradient(0, y, w, y + rh);
+      if (state.isLight) {
+        bgGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+        bgGrad.addColorStop(1, 'rgba(241, 245, 249, 0.88)');
+      } else {
+        bgGrad.addColorStop(0, 'rgba(15, 23, 38, 0.88)');
+        bgGrad.addColorStop(1, 'rgba(18, 34, 54, 0.84)');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fill();
+
+      // Glowing border
+      const bGrad = ctx.createLinearGradient(x, y, x + rw, y + rh);
+      bGrad.addColorStop(0, 'rgba(56, 189, 248, 0.78)');
+      bGrad.addColorStop(0.5, 'rgba(52, 211, 153, 0.6)');
+      bGrad.addColorStop(1, 'rgba(251, 146, 60, 0.78)');
+      ctx.strokeStyle = bGrad;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Divider
+      ctx.beginPath();
+      ctx.moveTo(w / 2, y + 30);
+      ctx.lineTo(w / 2, y + rh - 52);
+      ctx.strokeStyle = state.isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Left: Temperature
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fb923c';
+      ctx.font = '600 22px Inter, system-ui, sans-serif';
+      ctx.fillText('SUHU', w * 0.27, y + 40);
+
+      ctx.fillStyle = state.isLight ? '#0f172a' : '#f8fafc';
+      ctx.font = '700 54px Inter, system-ui, sans-serif';
+      ctx.fillText(tStr, w * 0.27, y + 90);
+
+      // Right: Humidity
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '600 22px Inter, system-ui, sans-serif';
+      ctx.fillText('LEMBAP', w * 0.73, y + 40);
+
+      ctx.fillStyle = state.isLight ? '#0f172a' : '#f8fafc';
+      ctx.font = '700 54px Inter, system-ui, sans-serif';
+      ctx.fillText(hStr, w * 0.73, y + 90);
+
+      // Bottom status line
+      const statusCol = r.temp > 27 ? '#fb923c' : (r.temp < 21 ? '#38bdf8' : '#34d399');
+      ctx.fillStyle = statusCol;
+      ctx.font = '600 20px Inter, system-ui, sans-serif';
+      ctx.fillText('●  ' + comfort.label.toUpperCase() + '  •  ' + r.name.toUpperCase(), w / 2, y + rh - 24);
+
+      hudTexture.needsUpdate = true;
     }
 
     function syncThreeVisuals() {
@@ -1645,6 +1751,8 @@
       if (lampLight) {
         lampLight.intensity = state.isLight ? 0.35 : 0.8;
       }
+
+      updateHudSprite(r);
     }
 
     function startAnimationLoop() {
@@ -1673,9 +1781,12 @@
           activeGrp.position.y = (1 - ease) * -0.18;
         }
 
-        // Halo ring rotation
+        // Halo ring rotation & gentle HUD float
         if (haloGroup) {
           haloGroup.rotation.z = t * 0.45;
+        }
+        if (hudSprite) {
+          hudSprite.position.y = -0.58 + Math.sin(t * 1.1) * 0.035;
         }
 
         // Airflow beads motion
@@ -2469,6 +2580,24 @@
       });
     }
 
+    // Auto-load API URL dari ./config.json (di GitHub Pages) jika tersedia
+    async function loadConfigJson() {
+      if (location.protocol !== 'https:' && location.protocol !== 'http:') return;
+      try {
+        const res = await fetch('./config.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        const url = cfg && typeof cfg.api_url === 'string' ? cfg.api_url.trim() : '';
+        if (url && !state.apiUrl) {
+          state.apiUrl = url;
+          syncLoginApiBtnVisibility();
+          if (state.sessionToken) {
+            unlockDashboard(false);
+          }
+        }
+      } catch (_) {}
+    }
+
     // ---------- Boot ----------
     window.addEventListener('DOMContentLoaded', () => {
       updateClock();
@@ -2486,6 +2615,7 @@
       bindAddRoomEvents();
       bindAuthAndApiEvents();
       syncLoginApiBtnVisibility();
+      loadConfigJson();
     });
   </script>
 </body>
