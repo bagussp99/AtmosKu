@@ -343,6 +343,68 @@
     </div>
   </div>
 
+  <!-- Add Room Modal (Dynamic Room + Device Picker) -->
+  <div id="add-room-modal" class="fixed inset-0 z-[65] hidden items-center justify-center p-4 backdrop-blur-md" style="background: rgba(8, 13, 22, 0.72);">
+    <div class="glass-card rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="plus-square" class="w-5 h-5 text-sky-400"></i>
+          <h2 class="text-base font-bold">Tambah Ruangan Baru</h2>
+        </div>
+        <button type="button" id="close-add-room" aria-label="Tutup modal tambah ruangan" class="w-8 h-8 rounded-lg border flex items-center justify-center" style="border-color: var(--card-border); background: var(--pill-bg);">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="add-room-form" class="flex flex-col gap-3">
+        <div class="flex flex-col gap-1">
+          <label for="ar-room-name" class="text-xs font-medium" style="color: var(--text-secondary);">Nama Ruangan</label>
+          <input type="text" id="ar-room-name" required placeholder="Mis. Ruang Tamu, Ruang Kerja, Dapur"
+            class="px-3.5 py-2.5 rounded-xl border text-xs outline-none focus:border-sky-400"
+            style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);" />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="ar-scene-type" class="text-xs font-medium" style="color: var(--text-secondary);">Model Animasi 3D</label>
+          <select id="ar-scene-type"
+            class="px-3.5 py-2.5 rounded-xl border text-xs outline-none focus:border-sky-400"
+            style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);">
+            <option value="living">Ruang Tamu (Sofa &amp; Meja Kopi)</option>
+            <option value="bedroom">Kamar Tidur (Ranjang &amp; Nakas)</option>
+            <option value="office">Ruang Kerja (Meja &amp; Dual Monitor)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="ar-device-select" class="text-xs font-medium" style="color: var(--text-secondary);">Pilih Device Sensor (1 Ruangan = 1 Device)</label>
+          <select id="ar-device-select"
+            class="px-3.5 py-2.5 rounded-xl border text-xs outline-none focus:border-sky-400"
+            style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);">
+          </select>
+        </div>
+
+        <div id="ar-new-device-wrap" class="hidden flex-col gap-1">
+          <label for="ar-new-device-id" class="text-xs font-medium" style="color: var(--text-secondary);">Device ID Baru</label>
+          <input type="text" id="ar-new-device-id" placeholder="Mis. ESP-TAMU-01"
+            class="px-3.5 py-2.5 rounded-xl border text-xs outline-none focus:border-sky-400 font-mono"
+            style="background: var(--pill-bg); border-color: var(--card-border); color: var(--text-primary);" />
+        </div>
+
+        <button type="submit" id="ar-submit-btn" class="w-full py-2.5 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 transition-all flex items-center justify-center gap-1.5 mt-1">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambahkan Ruangan
+        </button>
+      </form>
+
+      <div id="ar-token-box" class="hidden flex-col gap-1.5 p-3 rounded-xl border" style="background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.35);">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-medium text-emerald-400">Token Device Baru (hanya tampil sekali):</span>
+          <button type="button" id="ar-copy-token-btn" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-medium">Salin</button>
+        </div>
+        <code id="ar-token-value" class="block break-all text-xs font-mono px-2.5 py-1.5 rounded-lg select-all" style="background: rgba(0,0,0,0.28); color: #e2e8f0;"></code>
+      </div>
+    </div>
+  </div>
+
   <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
 
     <!-- Header -->
@@ -378,10 +440,11 @@
       </div>
 
       <!-- Room Selector Pills -->
-      <nav aria-label="Pilih Ruangan" class="flex items-center gap-1 p-1 rounded-xl border order-3 sm:order-2 w-full sm:w-auto overflow-x-auto" style="background: var(--pill-bg); border-color: var(--card-border);">
-        <button type="button" data-room="living" class="room-tab flex-1 sm:flex-initial whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all">Ruang Tamu</button>
-        <button type="button" data-room="bedroom" class="room-tab flex-1 sm:flex-initial whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all">Kamar Tidur</button>
-        <button type="button" data-room="office" class="room-tab flex-1 sm:flex-initial whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all">Ruang Kerja</button>
+      <nav aria-label="Pilih Ruangan" id="room-nav" class="flex items-center gap-1 p-1 rounded-xl border order-3 sm:order-2 w-full sm:w-auto overflow-x-auto" style="background: var(--pill-bg); border-color: var(--card-border);">
+        <div id="room-tabs-container" class="flex items-center gap-1"></div>
+        <button type="button" id="open-add-room-btn" title="Tambah ruangan baru &amp; pilih device" class="whitespace-nowrap px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border border-dashed flex items-center gap-1 transition-colors hover:border-sky-400 hover:text-sky-400" style="border-color: var(--card-border); color: var(--text-secondary);">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah
+        </button>
       </nav>
 
       <!-- Action Buttons -->
@@ -614,26 +677,9 @@
   <script>
     // ---------- Initial Room State ----------
     const initialRooms = {
-      living: {
-        name: 'Ruang Tamu',
-        device_id: 'ESP-LIVING-01',
-        last_seen: null,
-        temp: 24.5,
-        prevTemp: 24.5,
-        humidity: 58,
-        acOn: true,
-        acTarget: 24,
-        acMode: 'Eco',
-        humOn: true,
-        humTarget: 55,
-        purifierOn: true,
-        fanSpeed: 'Auto',
-        labels: ['0:00', '4:00', '8:00', '12:00', '16:00', '20:00', '24:00'],
-        tempHistory: [23.8, 23.2, 24.6, 26.1, 25.4, 24.8, 24.5],
-        humHistory: [62, 65, 60, 52, 55, 57, 58]
-      },
       bedroom: {
         name: 'Kamar Tidur',
+        sceneType: 'bedroom',
         device_id: 'ESP-BEDROOM-01',
         last_seen: null,
         temp: 22.8,
@@ -649,29 +695,19 @@
         labels: ['0:00', '4:00', '8:00', '12:00', '16:00', '20:00', '24:00'],
         tempHistory: [22.0, 21.8, 23.1, 24.4, 23.9, 23.2, 22.8],
         humHistory: [55, 56, 53, 48, 50, 51, 52]
-      },
-      office: {
-        name: 'Ruang Kerja',
-        device_id: 'ESP-OFFICE-01',
-        last_seen: null,
-        temp: 26.4,
-        prevTemp: 26.4,
-        humidity: 66,
-        acOn: false,
-        acTarget: 23,
-        acMode: 'Cool',
-        humOn: false,
-        humTarget: 50,
-        purifierOn: true,
-        fanSpeed: 'High',
-        labels: ['0:00', '4:00', '8:00', '12:00', '16:00', '20:00', '24:00'],
-        tempHistory: [25.0, 24.5, 25.8, 27.4, 27.1, 26.8, 26.4],
-        humHistory: [60, 62, 64, 69, 68, 67, 66]
       }
     };
 
+    // Daftar pilihan perangkat sensor default (ditambah perangkat dari Spreadsheet)
+    const defaultDeviceCatalog = [
+      { device_id: 'ESP-BEDROOM-01', label: 'ESP-BEDROOM-01 (Kamar Tidur)' },
+      { device_id: 'ESP-LIVING-01', label: 'ESP-LIVING-01 (Ruang Tamu)' },
+      { device_id: 'ESP-OFFICE-01', label: 'ESP-OFFICE-01 (Ruang Kerja)' },
+      { device_id: 'ESP-DAPUR-01', label: 'ESP-DAPUR-01 (Dapur)' }
+    ];
+
     const state = {
-      activeRoom: 'living',
+      activeRoom: 'bedroom',
       rooms: JSON.parse(JSON.stringify(initialRooms)),
       simRunning: true,
       showAirflow: true,
@@ -691,7 +727,7 @@
     } catch (_) {}
 
     function getRoom() {
-      return state.rooms[state.activeRoom];
+      return state.rooms[state.activeRoom] || Object.values(state.rooms)[0];
     }
 
     // ---------- Comfort Index Calculation ----------
@@ -817,19 +853,24 @@
       const r = getRoom();
       const comfort = computeComfort(r.temp, r.humidity);
 
-      // Room Tabs
-      document.querySelectorAll('.room-tab').forEach(btn => {
-        const active = btn.dataset.room === state.activeRoom;
-        if (active) {
-          btn.style.background = 'linear-gradient(135deg, rgba(14,165,233,0.9), rgba(56,189,248,0.85))';
-          btn.style.color = '#ffffff';
-          btn.style.boxShadow = '0 2px 10px rgba(56,189,248,0.3)';
-        } else {
-          btn.style.background = 'transparent';
-          btn.style.color = 'var(--text-secondary)';
-          btn.style.boxShadow = 'none';
-        }
-      });
+      // Render Room Tabs dynamically from state.rooms
+      const tabsWrap = document.getElementById('room-tabs-container');
+      if (tabsWrap) {
+        tabsWrap.innerHTML = Object.entries(state.rooms).map(([key, rm]) => {
+          const active = key === state.activeRoom;
+          const styleAttr = active
+            ? 'background: linear-gradient(135deg, rgba(14,165,233,0.9), rgba(56,189,248,0.85)); color: #ffffff; box-shadow: 0 2px 10px rgba(56,189,248,0.3);'
+            : 'background: transparent; color: var(--text-secondary); box-shadow: none;';
+          return `<button type="button" data-room="${key}" class="room-tab whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all" style="${styleAttr}">${rm.name}</button>`;
+        }).join('');
+        tabsWrap.querySelectorAll('.room-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeRoom = btn.dataset.room;
+            renderUI();
+            showToast(`Beralih ke ${getRoom().name}`);
+          });
+        });
+      }
 
       // Badge inside 3D stage
       document.getElementById('room-badge-name').textContent = r.name;
@@ -947,7 +988,7 @@
     // ---------- Three.js Isometric 3D Cutaway Room ----------
     let scene, camera, renderer, roomGroup, haloGroup, mistPoints, airflowGroup, acLedMat, lampLight, windowMat, wallMat, floorTopMat;
     let furnitureGroups = {};
-    let currentSceneRoom = 'living';
+    let currentSceneRoom = 'bedroom';
     let roomTransitionProgress = 1;
     let airflowRibbons = [];
     let pointerDragging = false;
@@ -1149,12 +1190,13 @@
       livingPurifier.castShadow = true;
       livingGroup.add(livingPurifier);
 
+      livingGroup.visible = false;
       furnitureGroups.living = livingGroup;
       roomGroup.add(livingGroup);
 
       // ============ 2. BEDROOM (KAMAR TIDUR) ============
       const bedroomGroup = new THREE.Group();
-      bedroomGroup.visible = false;
+      bedroomGroup.visible = true;
 
       // Soft cozy bedroom rug
       const bedRug = new THREE.Mesh(
@@ -1536,13 +1578,16 @@
       const r = getRoom();
 
       // Switch 3D room furniture with smooth bounce transition when changing rooms
-      if (currentSceneRoom !== state.activeRoom && furnitureGroups[state.activeRoom]) {
-        currentSceneRoom = state.activeRoom;
+      const desiredScene = (r && r.sceneType && furnitureGroups[r.sceneType])
+        ? r.sceneType
+        : (furnitureGroups[state.activeRoom] ? state.activeRoom : 'bedroom');
+      if (currentSceneRoom !== desiredScene && furnitureGroups[desiredScene]) {
+        currentSceneRoom = desiredScene;
         Object.entries(furnitureGroups).forEach(([key, grp]) => {
-          grp.visible = (key === state.activeRoom);
+          grp.visible = (key === desiredScene);
         });
         roomTransitionProgress = 0;
-        const activeGrp = furnitureGroups[state.activeRoom];
+        const activeGrp = furnitureGroups[desiredScene];
         activeGrp.scale.set(0.86, 0.86, 0.86);
         activeGrp.position.y = -0.18;
 
@@ -1691,14 +1736,7 @@
 
     // ---------- Event Bindings ----------
     function bindEvents() {
-      // Room selection
-      document.querySelectorAll('.room-tab').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.activeRoom = btn.dataset.room;
-          renderUI();
-          showToast(`Beralih ke ${getRoom().name}`);
-        });
-      });
+      // Room tabs bound dynamically in renderUI()
 
       // Theme toggle
       document.getElementById('theme-toggle').addEventListener('click', () => {
@@ -1802,6 +1840,14 @@
     try {
       state.apiUrl = localStorage.getItem(LS_API_URL) || '';
       state.sessionToken = localStorage.getItem(LS_SESSION) || '';
+      const savedRooms = localStorage.getItem('atmosku-rooms');
+      if (savedRooms) {
+        const parsed = JSON.parse(savedRooms);
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length) {
+          state.rooms = parsed;
+          if (!state.rooms[state.activeRoom]) state.activeRoom = Object.keys(state.rooms)[0];
+        }
+      }
     } catch (_) {}
 
     async function apiPost(payload) {
@@ -1868,6 +1914,7 @@
       try { localStorage.removeItem(LS_SESSION); } catch (_) {}
       document.getElementById('login-password').value = '';
       document.getElementById('login-error').classList.add('hidden');
+      syncLoginApiBtnVisibility();
       document.getElementById('login-overlay').classList.remove('hidden');
       closeSettings();
     }
@@ -1968,6 +2015,7 @@
         const val = document.getElementById('api-url-input').value.trim();
         state.apiUrl = val;
         try { localStorage.setItem(LS_API_URL, val); } catch (_) {}
+        syncLoginApiBtnVisibility();
         showToast(val ? 'URL Apps Script disimpan.' : 'URL dikosongkan (Mode Demo).');
         closeSettings();
       });
@@ -2097,6 +2145,174 @@
       }
     }
 
+
+    // Sembunyikan tombol "Atur URL API" di halaman password jika URL API sudah tersimpan
+    function syncLoginApiBtnVisibility() {
+      const btn = document.getElementById('open-settings-from-login');
+      if (!btn) return;
+      if (state.apiUrl && state.apiUrl.trim()) {
+        btn.classList.add('hidden');
+      } else {
+        btn.classList.remove('hidden');
+      }
+    }
+
+    function populateAddRoomDevices() {
+      const sel = document.getElementById('ar-device-select');
+      if (!sel) return;
+      const used = new Set(Object.values(state.rooms).map(r => r.device_id));
+      const allMap = new Map();
+      defaultDeviceCatalog.forEach(d => allMap.set(d.device_id, d.label));
+      Object.values(state.rooms).forEach(r => {
+        if (r.device_id && !allMap.has(r.device_id)) {
+          allMap.set(r.device_id, `${r.device_id} (${r.name})`);
+        }
+      });
+      const options = Array.from(allMap.entries()).map(([id, label]) => {
+        const tag = used.has(id) ? ' — sedang dipakai' : '';
+        return `<option value="${id}">${label}${tag}</option>`;
+      });
+      options.push('<option value="__NEW__">+ Buat Device Baru &amp; Generate Token...</option>');
+      sel.innerHTML = options.join('');
+      const newWrap = document.getElementById('ar-new-device-wrap');
+      if (newWrap) {
+        newWrap.classList.toggle('hidden', sel.value !== '__NEW__');
+        newWrap.classList.toggle('flex', sel.value === '__NEW__');
+      }
+    }
+
+    function openAddRoomModal() {
+      document.getElementById('ar-room-name').value = '';
+      document.getElementById('ar-new-device-id').value = '';
+      document.getElementById('ar-token-box').classList.add('hidden');
+      document.getElementById('ar-token-box').classList.remove('flex');
+      populateAddRoomDevices();
+      const m = document.getElementById('add-room-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeAddRoomModal() {
+      const m = document.getElementById('add-room-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function bindAddRoomEvents() {
+      const openBtn = document.getElementById('open-add-room-btn');
+      if (openBtn) openBtn.addEventListener('click', openAddRoomModal);
+      document.getElementById('close-add-room').addEventListener('click', closeAddRoomModal);
+
+      document.getElementById('ar-device-select').addEventListener('change', (e) => {
+        const isNew = e.target.value === '__NEW__';
+        const wrap = document.getElementById('ar-new-device-wrap');
+        wrap.classList.toggle('hidden', !isNew);
+        wrap.classList.toggle('flex', isNew);
+      });
+
+      document.getElementById('ar-copy-token-btn').addEventListener('click', async () => {
+        const val = document.getElementById('ar-token-value').textContent || '';
+        if (!val) return;
+        try {
+          await navigator.clipboard.writeText(val);
+          showToast('Token disalin!');
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = val; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); showToast('Token disalin!'); } catch (__) {}
+          document.body.removeChild(ta);
+        }
+      });
+
+      document.getElementById('add-room-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('ar-room-name').value.trim();
+        const sceneType = document.getElementById('ar-scene-type').value;
+        const devSelect = document.getElementById('ar-device-select').value;
+        const isNewDev = devSelect === '__NEW__';
+        const deviceId = isNewDev
+          ? document.getElementById('ar-new-device-id').value.trim().toUpperCase()
+          : devSelect;
+
+        if (!name || !deviceId) {
+          showToast('Lengkapi nama ruangan dan device ID.');
+          return;
+        }
+
+        const roomKey = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('room_' + Date.now());
+        let generatedToken = '';
+
+        const btn = document.getElementById('ar-submit-btn');
+        btn.disabled = true;
+        try {
+          if (isNewDev || (!state.demoMode && state.apiUrl && state.sessionToken)) {
+            if (!state.demoMode && state.apiUrl && state.sessionToken) {
+              const res = await apiPost({
+                action: 'register_device',
+                session: state.sessionToken,
+                device_id: deviceId,
+                room_key: roomKey,
+                room_name: name
+              });
+              if (!res.ok) {
+                showToast(res.error || 'Gagal mendaftarkan ruangan.');
+                return;
+              }
+              generatedToken = res.token;
+            } else if (isNewDev) {
+              const arr = new Uint8Array(16);
+              if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(arr);
+              generatedToken = 'as_demo_' + Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+            }
+          }
+
+          state.rooms[roomKey] = {
+            name: name,
+            sceneType: sceneType,
+            device_id: deviceId,
+            last_seen: null,
+            temp: sceneType === 'office' ? 26.2 : (sceneType === 'living' ? 24.5 : 22.8),
+            prevTemp: 24.0,
+            humidity: sceneType === 'office' ? 62 : 55,
+            acOn: true,
+            acTarget: sceneType === 'bedroom' ? 22 : 24,
+            acMode: sceneType === 'bedroom' ? 'Sleep' : 'Eco',
+            humOn: true,
+            humTarget: 55,
+            purifierOn: true,
+            fanSpeed: 'Auto',
+            labels: ['0:00', '4:00', '8:00', '12:00', '16:00', '20:00', '24:00'],
+            tempHistory: [23.8, 23.4, 24.2, 25.5, 25.0, 24.6, 24.5],
+            humHistory: [58, 60, 56, 52, 54, 55, 55]
+          };
+
+          // Save custom rooms locally for demo mode convenience
+          try { localStorage.setItem('atmosku-rooms', JSON.stringify(state.rooms)); } catch (_) {}
+
+          state.activeRoom = roomKey;
+          renderDeviceMapList();
+          renderUI();
+
+          if (generatedToken) {
+            document.getElementById('ar-token-value').textContent = generatedToken;
+            const tb = document.getElementById('ar-token-box');
+            tb.classList.remove('hidden');
+            tb.classList.add('flex');
+            showToast(`Ruangan "${name}" ditambahkan + token dibuat!`);
+          } else {
+            closeAddRoomModal();
+            showToast(`Ruangan "${name}" ditambahkan dengan device ${deviceId}`);
+          }
+        } catch (err) {
+          showToast('Error: ' + err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
     // ---------- Boot ----------
     window.addEventListener('DOMContentLoaded', () => {
       updateClock();
@@ -2111,7 +2327,9 @@
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
+      bindAddRoomEvents();
       bindAuthAndApiEvents();
+      syncLoginApiBtnVisibility();
     });
   </script>
 </body>
