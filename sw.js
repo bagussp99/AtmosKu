@@ -1,7 +1,8 @@
-const CACHE_NAME = 'atmosku-shell-v2';
+const CACHE_NAME = 'atmosku-shell-v4';
 const APP_SHELL = [
   './',
   './index.html',
+  './atmosku2.html',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
