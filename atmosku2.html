@@ -1219,7 +1219,7 @@
       activeRoom: 'bedroom',
       rooms: JSON.parse(JSON.stringify(demoSeedRooms)),
       simRunning: true,
-      apiUrl: '',
+      apiUrl: 'https://script.google.com/macros/s/AKfycbzeBB1zW3F_wwjdBdKYYG9GEfLSEIYqOYT8BwyzVK3TGGm3cjHm4cE2IfJ-z4VKRqo49w/exec',
       sessionToken: '',
       demoMode: true,
       lastSyncAt: null,
@@ -1231,7 +1231,7 @@
 
     // Load saved state safely
     try {
-      state.apiUrl = localStorage.getItem(LS_API_URL) || '';
+      state.apiUrl = localStorage.getItem(LS_API_URL) || 'https://script.google.com/macros/s/AKfycbzeBB1zW3F_wwjdBdKYYG9GEfLSEIYqOYT8BwyzVK3TGGm3cjHm4cE2IfJ-z4VKRqo49w/exec';
       state.sessionToken = localStorage.getItem(LS_SESSION) || '';
       const savedMode = localStorage.getItem(LS_MODE);
       if (savedMode === 'production' && state.apiUrl && state.sessionToken) {
@@ -2283,7 +2283,7 @@
         if (!res.ok) return;
         const cfg = await res.json();
         const url = cfg && typeof cfg.api_url === 'string' ? cfg.api_url.trim() : '';
-        if (url && !state.apiUrl) {
+        if (url && !localStorage.getItem(LS_API_URL)) {
           state.apiUrl = url;
           syncLoginApiBtnVisibility();
         }
